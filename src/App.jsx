@@ -2795,11 +2795,14 @@ function computeMissedDays(db) {
   if (dayHasActivity(db, todayISO())) return 0;
   let missed = 0;
   let cursor = addDaysISO(todayISO(), -1);
-  while (!dayHasActivity(db, cursor)) {
+  // With no dated record at all (new account, or after "Reset all data")
+  // there is nothing to find, and an unbounded walk back froze the app.
+  while (missed < 3650) {
+    if (dayHasActivity(db, cursor)) return missed;
     missed++;
     cursor = addDaysISO(cursor, -1);
   }
-  return missed;
+  return 0;
 }
 // Streak widget's color tone by count: 0 (broken) is red, 1-20 blue,
 // 21-99 green, 100+ gold — each step is a small "leveled up" moment
