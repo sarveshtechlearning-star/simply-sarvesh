@@ -1,28 +1,50 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { Camera, Check, ChevronLeft, ChevronRight, Lock } from "lucide-react";
 import { supabase } from "./supabaseClient.js";
 import { createSaver } from "./saver.js";
 import { addToDiary, DIARY_FIELDS, hasDiary, weekDates } from "./routine.js";
+import { changeLock, cleanPassphrase, createLock, MIN_PASSPHRASE, openDay, openLock, sealDay } from "./diaryLock.js";
 import { MAX_PHOTOS, readDiaryPhotos } from "./diaryPhoto.js";
 
 /* Personal days: the daily minimum, "hard day" and the diary. Stored one row
    per day in `planner_days`, not in kv_store, so diary text never loads or
    saves along with the study trackers. No AI feature reads this data; the one
-   AI step (readDiaryPhotos) only ever sees a photo you pick, never the diary. */
+   AI step (readDiaryPhotos) only ever sees a photo you pick, never the diary.
+
+   Diary text is encrypted here before it is saved (diaryLock.js). In `days` a
+   locked day holds `sealed`; once unlocked it holds the four boxes. The
+   passphrase-locked key is the kv_store row `diaryLock`, which is not one of
+   the app's STORAGE_KEYS, so no reset or tracker save ever touches it: losing
+   that row would lose the diary. */
+const LOCK_KEY = "diaryLock";
+const IDLE_LOCK_MS = 10 * 60 * 1000;
+const mapDays = async (days, fn) => Object.fromEntries(await Promise.all(Object.entries(days).map(async ([d, row]) => [d, await fn(d, row)])));
+
 export function usePersonalDays(userId) {
   const [days, setDays] = useState(null);
   const [failed, setFailed] = useState(false);
   const [status, setStatus] = useState("saved");
+  const [lock, setLock] = useState(null); // the saved lock, or null when none is set
+  const [unlocked, setUnlocked] = useState(false);
   const ref = useRef(null);
+  const keyRef = useRef(null);
 
-  const saver = useMemo(() => createSaver(async (day, data) => {
+  const saver = useMemo(() => createSaver(async (day, value) => {
+    const data = keyRef.current ? await sealDay(day, value, keyRef.current) : value;
     const { error } = await supabase.from("planner_days")
       .upsert({ user_id: userId, day, data, updated_at: new Date().toISOString() }, { onConflict: "user_id,day" });
     if (error) throw error;
   }, setStatus), [userId]);
 
+  const fetchLock = useCallback(async () => {
+    const { data, error } = await supabase.from("kv_store").select("value").eq("user_id", userId).eq("key", LOCK_KEY);
+    if (error) throw error;
+    return data[0]?.value || null;
+  }, [userId]);
+
   const load = useCallback(async () => {
     try {
+      const savedLock = await fetchLock();
       const rows = [];
       for (let from = 0; ; from += 1000) {
         const { data, error } = await supabase.from("planner_days").select("day,data").eq("user_id", userId).order("day").range(from, from + 999);
@@ -30,15 +52,22 @@ export function usePersonalDays(userId) {
         rows.push(...data);
         if (data.length < 1000) break;
       }
+      const raw = Object.fromEntries(rows.map(r => [r.day, r.data]));
+      let key, next;
+      do { // again if it was locked or unlocked meanwhile
+        key = keyRef.current;
+        next = key ? await mapDays(raw, (d, row) => openDay(d, row, key)) : raw;
+      } while (key !== keyRef.current);
+      setLock(now => savedLock || now);
       if (!saver.isDirty()) {
-        ref.current = Object.fromEntries(rows.map(r => [r.day, r.data]));
-        setDays(ref.current);
+        ref.current = next;
+        setDays(next);
       }
       setFailed(false);
     } catch {
       if (!ref.current) setFailed(true);
     }
-  }, [saver, userId]);
+  }, [fetchLock, saver, userId]);
 
   useEffect(() => {
     load();
@@ -59,17 +88,95 @@ export function usePersonalDays(userId) {
 
   // Ignored until loading has succeeded: saving over an unread day would erase it.
   const change = useCallback((iso, patch) => {
-    if (!ref.current) return;
+    if (!ref.current) return false;
+    const writes = DIARY_FIELDS.some(([k]) => k in patch);
+    if (writes && (!keyRef.current || ref.current[iso]?.sealed)) return false; // never save diary text unlocked
     const next = { ...ref.current[iso], ...patch };
     ref.current = { ...ref.current, [iso]: next };
     setDays(ref.current);
     saver.push(iso, next);
+    return true;
   }, [saver]);
+
+  // Opens every day with the key, and locks any text saved before the lock.
+  const applyKey = useCallback(async key => {
+    let before, next;
+    do {
+      before = ref.current;
+      next = await mapDays(before, (d, row) => openDay(d, row, key));
+    } while (before !== ref.current);
+    keyRef.current = key;
+    ref.current = next;
+    setDays(next);
+    setUnlocked(true);
+    Object.keys(before).filter(d => hasDiary(before[d]) && !next[d].sealed).forEach(d => saver.push(d, next[d]));
+    await saver.flushAll();
+  }, [saver]);
+
+  const setUpLock = useCallback(async passphrase => {
+    const { record, key } = await createLock(passphrase);
+    // insert, not upsert: replacing an existing lock would lose the diary.
+    const { error } = await supabase.from("kv_store").insert({ user_id: userId, key: LOCK_KEY, value: record });
+    if (error) {
+      const existing = await fetchLock().catch(() => null);
+      if (!existing) throw new Error("Could not save the lock. Nothing has changed. Please try again.");
+      setLock(existing);
+      return;
+    }
+    setLock(record);
+    await applyKey(key);
+  }, [fetchLock, applyKey, userId]);
+
+  const unlock = useCallback(async passphrase => applyKey(await openLock(lock, passphrase)), [lock, applyKey]);
+
+  const changePassphrase = useCallback(async (from, to) => {
+    const current = await fetchLock().catch(() => null);
+    if (!current) throw new Error("Could not reach your diary lock. Your passphrase has not changed.");
+    const record = await changeLock(current, from, to);
+    const { data, error } = await supabase.from("kv_store").update({ value: record, updated_at: new Date().toISOString() })
+      .eq("user_id", userId).eq("key", LOCK_KEY).eq("value->>key", current.key).select("key");
+    if (error || !data.length) throw new Error("Could not confirm the change. Lock the diary, then check which passphrase opens it.");
+    setLock(record);
+  }, [fetchLock, userId]);
+
+  // False when typed text is still unsaved: locking then would lose it.
+  const lockNow = useCallback(async () => {
+    const key = keyRef.current;
+    if (!key) return true;
+    let before, next;
+    do {
+      await saver.flushAll();
+      if (saver.isDirty()) return false;
+      before = ref.current;
+      next = await mapDays(before, (d, row) => sealDay(d, row, key));
+    } while (before !== ref.current);
+    keyRef.current = null;
+    ref.current = next;
+    setDays(next);
+    setUnlocked(false);
+    return true;
+  }, [saver]);
+
+  useEffect(() => {
+    if (!unlocked) return;
+    let last = Date.now();
+    const check = () => { if (Date.now() - last > IDLE_LOCK_MS) lockNow(); };
+    // Checks before counting the touch, for a phone waking after a long sleep.
+    const active = () => { check(); last = Date.now(); };
+    const timer = setInterval(check, 30000), events = ["pointerdown", "keydown"];
+    events.forEach(e => document.addEventListener(e, active, true));
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(timer);
+      events.forEach(e => document.removeEventListener(e, active, true));
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [unlocked, lockNow]);
 
   // Latest saved-or-typed value, for work that finishes after an await.
   const get = useCallback(iso => ref.current?.[iso] || {}, []);
 
-  return { days, failed, status, change, get, load, flush: saver.flushAll, isDirty: saver.isDirty };
+  return { days, failed, status, lock, unlocked, setUpLock, unlock, changePassphrase, lockNow, change, get, load, flush: saver.flushAll, isDirty: saver.isDirty };
 }
 
 function LoadState({ personal, what }) {
@@ -87,6 +194,63 @@ function SaveState({ personal }) {
     return <span role="alert" style={{ color: "var(--red)" }}>Not saved. <button className="ucc-btn" onClick={personal.flush}>Try again</button></span>;
   }
   return <span className="ucc-tiny" role="status">{personal.status === "saving" ? "Saving…" : "Saved"}</span>;
+}
+
+function Passphrase({ label, value, onChange, show }) {
+  return (
+    <label className="ucc-diary-field">{label}
+      <input className="ucc-input" type={show ? "text" : "password"} autoComplete="off" autoCapitalize="none" spellCheck={false} value={value} onChange={e => onChange(e.target.value)} />
+    </label>
+  );
+}
+
+// mode: "setup" (no lock yet), "open" (locked) or "change" (a new passphrase).
+function LockForm({ personal, mode, onDone }) {
+  const [old, setOld] = useState(""), [pass, setPass] = useState(""), [again, setAgain] = useState("");
+  const [show, setShow] = useState(false), [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const fresh = mode !== "open";
+  async function submit(e) {
+    e.preventDefault();
+    if (fresh && cleanPassphrase(pass).length < MIN_PASSPHRASE) return setError(`Please use at least ${MIN_PASSPHRASE} characters. Four or five unrelated words work well.`);
+    if (fresh && cleanPassphrase(pass) !== cleanPassphrase(again)) return setError("The two passphrases are different. Please type them again.");
+    if (fresh && !sure) return setError("Please tick the box first.");
+    setBusy(true); setError("");
+    try {
+      await (mode === "setup" ? personal.setUpLock(pass) : mode === "open" ? personal.unlock(pass) : personal.changePassphrase(old, pass));
+      onDone?.();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form className="ucc-lock" onSubmit={submit}>
+      {mode === "change" && <Passphrase label="Current passphrase" value={old} onChange={setOld} show={show} />}
+      <Passphrase label={mode === "change" ? "New passphrase" : "Diary passphrase"} value={pass} onChange={setPass} show={show} />
+      {fresh && <Passphrase label="Type it again" value={again} onChange={setAgain} show={show} />}
+      <label className="tick"><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} /> Show what I type</label>
+      {fresh && <label className="tick"><input type="checkbox" checked={sure} onChange={e => setSure(e.target.checked)} /> I have written it down somewhere safe. If I forget it, nobody can open my diary again.</label>}
+      {error && <p role="alert" style={{ color: "var(--red)" }}>{error}</p>}
+      <button className="ucc-btn primary" disabled={busy || !pass}><Lock size={16} /> {busy ? "One moment…" : mode === "setup" ? "Lock my diary" : mode === "open" ? "Unlock" : "Change passphrase"}</button>
+    </form>
+  );
+}
+
+function DiaryGate({ personal }) {
+  return personal.lock ? (
+    <>
+      <h3>Your diary is locked</h3>
+      <LockForm key="open" personal={personal} mode="open" />
+    </>
+  ) : (
+    <>
+      <h3>Set a passphrase for your diary</h3>
+      <p>Your entries are scrambled on this device before they are saved, so the database holds nothing readable. Use a passphrase you use nowhere else, and never share it in a chat.</p>
+      <LockForm key="setup" personal={personal} mode="setup" />
+    </>
+  );
 }
 
 const longDate = iso => {
@@ -160,8 +324,17 @@ export function WeekKept({ personal, dateISO, onSelectDate }) {
 }
 
 // The same text as the first box of that day's diary.
-export function MorningIntention({ personal, dateISO }) {
+export function MorningIntention({ personal, dateISO, onOpenDiary }) {
   if (!personal.days) return null;
+  if (!personal.unlocked || personal.days[dateISO]?.sealed) {
+    return (
+      <>
+        <h3>Morning intention</h3>
+        <p>{personal.unlocked ? "This day's entry could not be opened." : personal.lock ? "Locked with your diary." : "Set a diary passphrase to start writing."}</p>
+        {!personal.unlocked && <button className="ucc-btn" onClick={onOpenDiary}><Lock size={16} /> {personal.lock ? "Unlock diary" : "Set passphrase"}</button>}
+      </>
+    );
+  }
   return (
     <>
       <h3>Morning intention</h3>
@@ -187,7 +360,7 @@ function DiaryPhoto({ personal, dateISO }) {
       // Boxes may have been typed in while the photo was being read.
       const now = personal.get(dateISO);
       const after = addToDiary(now, boxes);
-      personal.change(dateISO, after);
+      if (!personal.change(dateISO, after)) throw new Error("The diary was locked while the page was being read, so nothing was added. Please unlock it and upload again.");
       setDone({ day: dateISO, before: Object.fromEntries(Object.keys(after).map(k => [k, now[k] || ""])), after, unsure });
     } catch (err) {
       setError(err.message);
@@ -216,7 +389,10 @@ function DiaryPhoto({ personal, dateISO }) {
 
 export function DiaryTab({ personal, dateISO, setDateISO, addDays, formatDate, today }) {
   const [query, setQuery] = useState("");
+  const [changing, setChanging] = useState(false);
+  const [note, setNote] = useState("");
   if (!personal.days) return <div className="ucc-card"><LoadState personal={personal} what="your diary" /></div>;
+  if (!personal.unlocked) return <div className="ucc-card"><DiaryGate personal={personal} /></div>;
   const day = personal.days[dateISO] || {}, words = query.trim().toLowerCase();
   const others = Object.keys(personal.days)
     .filter(d => d !== dateISO && hasDiary(personal.days[d]))
@@ -234,13 +410,20 @@ export function DiaryTab({ personal, dateISO, setDateISO, addDays, formatDate, t
           </div>
           <SaveState personal={personal} />
         </div>
-        <DiaryPhoto key={dateISO} personal={personal} dateISO={dateISO} />
-        {DIARY_FIELDS.map(([k, label]) => (
+        {day.sealed && <p role="alert">This entry could not be opened with your passphrase. It is still saved and has not been changed.</p>}
+        {!day.sealed && <DiaryPhoto key={dateISO} personal={personal} dateISO={dateISO} />}
+        {!day.sealed && DIARY_FIELDS.map(([k, label]) => (
           <label key={k} className="ucc-diary-field">{label}
             <textarea className="ucc-textarea" rows={3} value={day[k] || ""} onChange={e => personal.change(dateISO, { [k]: e.target.value })} />
           </label>
         ))}
-        <p className="ucc-tiny">Saves as you type. Only your login can read it. AI sees only the photos you upload, not your saved diary. Photos are not kept in this app.</p>
+        <p className="ucc-tiny">Saves as you type, scrambled with your passphrase. It locks after 10 minutes without use, and whenever this page is reloaded. AI sees only the photos you upload, not your saved diary. Photos are not kept in this app.</p>
+        <div className="ucc-flex wrap">
+          <button className="ucc-btn" onClick={async () => { setNote(await personal.lockNow() ? "" : "Not locked yet, because your last words are not saved. Please try again."); }}><Lock size={16} /> Lock now</button>
+          <button className="ucc-btn ghost" aria-expanded={changing} onClick={() => { setChanging(!changing); setNote(""); }}>Change passphrase</button>
+        </div>
+        {note && <p role="status">{note}</p>}
+        {changing && <LockForm personal={personal} mode="change" onDone={() => { setChanging(false); setNote("Your passphrase is changed."); }} />}
       </div>
       <div className="ucc-card">
         <h3>Other days</h3>
