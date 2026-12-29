@@ -1,6 +1,6 @@
 # Simply Sarvesh
 
-A personal productivity app with three sections, Personal (diary,
+A personal productivity app with three sections, Personal (journal,
 book journal, health, habits, finance), Work (office
 tasks, tech roadmap, tech learning) and UPSC, plus a shared Today page, Import/Export and Settings.
 Formerly "Triveni", and before that "UPSC 2027 Command Center"; the
@@ -18,7 +18,7 @@ scoped to your account, so it syncs across every device you sign into.
 2. Open the **SQL Editor** and run the contents of `supabase/schema.sql`
    (creates one table, `kv_store`, with Row Level Security so only you can
    read or write your own rows), then the files in `supabase/migrations/`
-   (adds `planner_days` for the diary and daily minimum).
+   (adds `planner_days` for the journal and daily minimum).
 3. Open **Project Settings -> API** and copy:
    - **Project URL**
    - **anon public** key

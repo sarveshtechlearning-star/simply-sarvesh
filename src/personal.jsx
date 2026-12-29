@@ -1,21 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Check, ChevronLeft, ChevronRight, Lock } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Lock } from "lucide-react";
 import { supabase } from "./supabaseClient.js";
 import { createSaver } from "./saver.js";
-import { addToDiary, dayCounts, DIARY_FIELDS, hasDiary, weekDates } from "./routine.js";
+import { dayCounts, DIARY_FIELDS, hasDiary, weekDates } from "./routine.js";
 import { changeLock, cleanPassphrase, createLock, hintGivesAway, MIN_PASSPHRASE, openDay, openLock, sealDay } from "./diaryLock.js";
-import { MAX_PHOTOS, readDiaryPhotos } from "./diaryPhoto.js";
 
-/* Personal days: the daily minimum, "hard day" and the diary. Stored one row
-   per day in `planner_days`, not in kv_store, so diary text never loads or
-   saves along with the study trackers. No AI feature reads this data; the one
-   AI step (readDiaryPhotos) only ever sees a photo you pick, never the diary.
+/* Personal days: the daily minimum, "hard day" and the journal. Stored one row
+   per day in `planner_days`, not in kv_store, so journal text never loads or
+   saves along with the study trackers. No AI feature reads this data.
 
-   Diary text is encrypted here before it is saved (diaryLock.js). In `days` a
+   Journal text is encrypted here before it is saved (diaryLock.js). In `days` a
    locked day holds `sealed`; once unlocked it holds the four boxes. The
    passphrase-locked key is the kv_store row `diaryLock`, which is not one of
    the app's STORAGE_KEYS, so no reset or tracker save ever touches it: losing
-   that row would lose the diary. */
+   that row would lose the journal. */
 const LOCK_KEY = "diaryLock";
 const IDLE_LOCK_MS = 10 * 60 * 1000;
 const mapDays = async (days, fn) => Object.fromEntries(await Promise.all(Object.entries(days).map(async ([d, row]) => [d, await fn(d, row)])));
@@ -90,7 +88,7 @@ export function usePersonalDays(userId) {
   const change = useCallback((iso, patch) => {
     if (!ref.current) return false;
     const writes = DIARY_FIELDS.some(([k]) => k in patch);
-    if (writes && (!keyRef.current || ref.current[iso]?.sealed)) return false; // never save diary text unlocked
+    if (writes && (!keyRef.current || ref.current[iso]?.sealed)) return false; // never save journal text unlocked
     const next = { ...ref.current[iso], ...patch };
     ref.current = { ...ref.current, [iso]: next };
     setDays(ref.current);
@@ -116,7 +114,7 @@ export function usePersonalDays(userId) {
   const setUpLock = useCallback(async (passphrase, hint) => {
     const { record: locked, key } = await createLock(passphrase);
     const record = { ...locked, hint };
-    // insert, not upsert: replacing an existing lock would lose the diary.
+    // insert, not upsert: replacing an existing lock would lose the journal.
     const { error } = await supabase.from("kv_store").insert({ user_id: userId, key: LOCK_KEY, value: record });
     if (error) {
       const existing = await fetchLock().catch(() => null);
@@ -133,12 +131,12 @@ export function usePersonalDays(userId) {
   // `to` is empty when only the hint changes; the passphrase is checked anyway.
   const changePassphrase = useCallback(async (from, to, hint) => {
     const current = await fetchLock().catch(() => null);
-    if (!current) throw new Error("Could not reach your diary lock. Nothing has changed.");
+    if (!current) throw new Error("Could not reach your journal lock. Nothing has changed.");
     if (!to) await openLock(current, from);
     const record = { ...(to ? await changeLock(current, from, to) : current), hint };
     const { data, error } = await supabase.from("kv_store").update({ value: record, updated_at: new Date().toISOString() })
       .eq("user_id", userId).eq("key", LOCK_KEY).eq("value->>key", current.key).select("key");
-    if (error || !data.length) throw new Error("Could not confirm the change. Lock the diary, then check which passphrase opens it.");
+    if (error || !data.length) throw new Error("Could not confirm the change. Lock the journal, then check which passphrase opens it.");
     setLock(record);
   }, [fetchLock, userId]);
 
@@ -176,10 +174,7 @@ export function usePersonalDays(userId) {
     };
   }, [unlocked, lockNow]);
 
-  // Latest saved-or-typed value, for work that finishes after an await.
-  const get = useCallback(iso => ref.current?.[iso] || {}, []);
-
-  return { days, failed, status, lock, unlocked, setUpLock, unlock, changePassphrase, lockNow, change, get, load, flush: saver.flushAll, isDirty: saver.isDirty };
+  return { days, failed, status, lock, unlocked, setUpLock, unlock, changePassphrase, lockNow, change, load, flush: saver.flushAll, isDirty: saver.isDirty };
 }
 
 function LoadState({ personal, what }) {
@@ -234,7 +229,7 @@ function LockForm({ personal, mode, onDone }) {
   return (
     <form className="ucc-lock" onSubmit={submit}>
       {mode === "change" && <Passphrase label="Current passphrase" value={old} onChange={setOld} show={show} />}
-      <Passphrase label={mode === "change" ? "New passphrase" : "Diary passphrase"} value={pass} onChange={setPass} show={show} />
+      <Passphrase label={mode === "change" ? "New passphrase" : "Journal passphrase"} value={pass} onChange={setPass} show={show} />
       {fresh && <Passphrase label="Type it again" value={again} onChange={setAgain} show={show} />}
       {mode === "open" && personal.lock.hint && <p className="hint">Hint: {personal.lock.hint}</p>}
       {mode !== "open" && (
@@ -244,22 +239,58 @@ function LockForm({ personal, mode, onDone }) {
         </label>
       )}
       <label className="tick"><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} /> Show what I type</label>
-      {fresh && <label className="tick"><input type="checkbox" checked={sure} onChange={e => setSure(e.target.checked)} /> I have written it down somewhere safe. If I forget it, nobody can open my diary again.</label>}
+      {fresh && <label className="tick"><input type="checkbox" checked={sure} onChange={e => setSure(e.target.checked)} /> I have written it down somewhere safe. If I forget it, nobody can open my journal again.</label>}
       {error && <p role="alert" style={{ color: "var(--red)" }}>{error}</p>}
-      <button className="ucc-btn primary" disabled={busy || !pass}><Lock size={16} /> {busy ? "One moment…" : mode === "setup" ? "Lock my diary" : mode === "open" ? "Unlock" : mode === "hint" ? "Save hint" : "Change passphrase"}</button>
+      <button className="ucc-btn primary" disabled={busy || !pass}><Lock size={16} /> {busy ? "One moment…" : mode === "setup" ? "Lock my journal" : mode === "open" ? "Unlock" : mode === "hint" ? "Save hint" : "Change passphrase"}</button>
     </form>
   );
 }
 
-function DiaryGate({ personal }) {
+// Journal text stays off the screen until it is tapped, and hides again when you
+// leave the box or the page. Hidden text is not on the page at all, not blurred.
+function useReveal() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const hide = () => { if (document.visibilityState === "hidden") setOpen(false); };
+    document.addEventListener("visibilitychange", hide);
+    return () => document.removeEventListener("visibilitychange", hide);
+  }, []);
+  return [open, setOpen];
+}
+
+export function DiaryBox({ label, value, rows, onChange }) {
+  const [open, setOpen] = useReveal();
+  return (
+    <label className="ucc-diary-field">{label}
+      {value && !open ? (
+        <button type="button" className="ucc-hidden" onClick={() => setOpen(true)}><span aria-hidden="true">••••••••••••</span> Tap to read or write</button>
+      ) : (
+        <textarea className="ucc-textarea" rows={rows} autoFocus={open} value={value || ""} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onChange={e => onChange(e.target.value)} />
+      )}
+    </label>
+  );
+}
+
+function PastEntry({ day }) {
+  const [open, setOpen] = useReveal();
+  return (
+    <>
+      <button type="button" className="ucc-hidden" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide" : <><span aria-hidden="true">••••••••••••</span> Tap to read</>}</button>
+      {open && DIARY_FIELDS.map(([k, label]) => (day[k] || "").trim() &&
+        <p key={k}><span className="ucc-tiny">{label}</span><br />{day[k]}</p>)}
+    </>
+  );
+}
+
+export function DiaryGate({ personal }) {
   return personal.lock ? (
     <>
-      <h3>Your diary is locked</h3>
+      <h3>Your journal is locked</h3>
       <LockForm key="open" personal={personal} mode="open" />
     </>
   ) : (
     <>
-      <h3>Set a passphrase for your diary</h3>
+      <h3>Set a passphrase for your journal</h3>
       <p>Your entries are scrambled on this device before they are saved, so the database holds nothing readable. Use a passphrase you use nowhere else, and never share it in a chat.</p>
       <LockForm key="setup" personal={personal} mode="setup" />
     </>
@@ -336,67 +367,24 @@ export function WeekKept({ personal, plans, dateISO, onSelectDate }) {
   );
 }
 
-// The same text as the first box of that day's diary.
+// The same text as the first box of that day's journal.
 export function MorningIntention({ personal, dateISO, onOpenDiary }) {
   if (!personal.days) return null;
   if (!personal.unlocked || personal.days[dateISO]?.sealed) {
     return (
       <>
         <h3>Morning intention</h3>
-        <p>{personal.unlocked ? "This day's entry could not be opened." : personal.lock ? "Locked with your diary." : "Set a diary passphrase to start writing."}</p>
-        {!personal.unlocked && <button className="ucc-btn" onClick={onOpenDiary}><Lock size={16} /> {personal.lock ? "Unlock diary" : "Set passphrase"}</button>}
+        <p>{personal.unlocked ? "This day's entry could not be opened." : personal.lock ? "Locked with your journal." : "Set a journal passphrase to start writing."}</p>
+        {!personal.unlocked && <button className="ucc-btn" onClick={onOpenDiary}><Lock size={16} /> {personal.lock ? "Unlock journal" : "Set passphrase"}</button>}
       </>
     );
   }
   return (
     <>
       <h3>Morning intention</h3>
-      <label className="ucc-diary-field">What would make today feel good?
-        <textarea className="ucc-textarea" rows={3} value={personal.days[dateISO]?.intention || ""} onChange={e => personal.change(dateISO, { intention: e.target.value })} />
-      </label>
+      <DiaryBox key={dateISO} label="What would make today feel good?" rows={3} value={personal.days[dateISO]?.intention} onChange={intention => personal.change(dateISO, { intention })} />
       <SaveState personal={personal} />
     </>
-  );
-}
-
-function DiaryPhoto({ personal, dateISO }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [done, setDone] = useState(null); // { day, before, after, unsure }
-  async function pick(e) {
-    const files = [...e.target.files];
-    e.target.value = "";
-    if (!files.length) return;
-    setBusy(true); setError(""); setDone(null);
-    try {
-      const { boxes, unsure } = await readDiaryPhotos(files);
-      // Boxes may have been typed in while the photo was being read.
-      const now = personal.get(dateISO);
-      const after = addToDiary(now, boxes);
-      if (!personal.change(dateISO, after)) throw new Error("The diary was locked while the page was being read, so nothing was added. Please unlock it and upload again.");
-      setDone({ day: dateISO, before: Object.fromEntries(Object.keys(after).map(k => [k, now[k] || ""])), after, unsure });
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  const mine = done?.day === dateISO ? done : null;
-  // Undo only while the boxes still hold exactly what the photo added.
-  const canUndo = mine && Object.entries(mine.after).every(([k, v]) => personal.days[dateISO]?.[k] === v);
-  return (
-    <div className="ucc-photo">
-      <p><strong>Wrote it on paper?</strong> Upload up to {MAX_PHOTOS} photos of this day's page and the four boxes fill in for you.</p>
-      <input id="diary-photo" type="file" accept="image/*" multiple disabled={busy} onChange={pick} />
-      <label htmlFor="diary-photo" className="ucc-btn"><Camera size={16} /> {busy ? "Reading your page…" : "Upload diary photo"}</label>
-      {error && <p role="alert" style={{ color: "var(--red)" }}>{error}</p>}
-      {mine && (
-        <div role="status">
-          Added to your boxes. Please check them against your page{mine.unsure ? ", especially words marked [?]" : ""}.{" "}
-          {canUndo && <button className="ucc-btn" onClick={() => { personal.change(dateISO, mine.before); setDone(null); }}>Undo</button>}
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -404,7 +392,7 @@ export function DiaryTab({ personal, dateISO, setDateISO, addDays, formatDate, t
   const [query, setQuery] = useState("");
   const [changing, setChanging] = useState(""); // "", "change" or "hint"
   const [note, setNote] = useState("");
-  if (!personal.days) return <div className="ucc-card"><LoadState personal={personal} what="your diary" /></div>;
+  if (!personal.days) return <div className="ucc-card"><LoadState personal={personal} what="your journal" /></div>;
   if (!personal.unlocked) return <div className="ucc-card"><DiaryGate personal={personal} /></div>;
   const day = personal.days[dateISO] || {}, words = query.trim().toLowerCase();
   const others = Object.keys(personal.days)
@@ -424,13 +412,10 @@ export function DiaryTab({ personal, dateISO, setDateISO, addDays, formatDate, t
           <SaveState personal={personal} />
         </div>
         {day.sealed && <p role="alert">This entry could not be opened with your passphrase. It is still saved and has not been changed.</p>}
-        {!day.sealed && <DiaryPhoto key={dateISO} personal={personal} dateISO={dateISO} />}
         {!day.sealed && DIARY_FIELDS.map(([k, label]) => (
-          <label key={k} className="ucc-diary-field">{label}
-            <textarea className="ucc-textarea" rows={3} value={day[k] || ""} onChange={e => personal.change(dateISO, { [k]: e.target.value })} />
-          </label>
+          <DiaryBox key={`${dateISO}${k}`} label={label} rows={3} value={day[k]} onChange={v => personal.change(dateISO, { [k]: v })} />
         ))}
-        <p className="ucc-tiny">Saves as you type, scrambled with your passphrase. It locks after 10 minutes without use, and whenever this page is reloaded. AI sees only the photos you upload, not your saved diary. Photos are not kept in this app.</p>
+        <p className="ucc-tiny">Saves as you type, scrambled with your passphrase. It locks after 10 minutes without use, and whenever this page is reloaded. No AI reads it.</p>
         <div className="ucc-flex wrap">
           <button className="ucc-btn" onClick={async () => { setNote(await personal.lockNow() ? "" : "Not locked yet, because your last words are not saved. Please try again."); }}><Lock size={16} /> Lock now</button>
           <button className="ucc-btn ghost" aria-expanded={changing === "hint"} onClick={() => { setChanging(changing === "hint" ? "" : "hint"); setNote(""); }}>{personal.lock.hint ? "Change hint" : "Add a hint"}</button>
@@ -441,12 +426,11 @@ export function DiaryTab({ personal, dateISO, setDateISO, addDays, formatDate, t
       </div>
       <div className="ucc-card">
         <h3>Other days</h3>
-        <input className="ucc-input" type="search" aria-label="Search your diary" placeholder="Search your diary" value={query} onChange={e => setQuery(e.target.value)} />
+        <input className="ucc-input" type="search" aria-label="Search your journal" placeholder="Search your journal" value={query} onChange={e => setQuery(e.target.value)} />
         {others.slice(0, 60).map(d => (
           <article key={d}>
             <button className="ucc-btn ghost" onClick={() => setDateISO(d)}>{formatDate(d)}</button>
-            {DIARY_FIELDS.map(([k, label]) => (personal.days[d][k] || "").trim() &&
-              <p key={k}><span className="ucc-tiny">{label}</span><br />{personal.days[d][k]}</p>)}
+            <PastEntry day={personal.days[d]} />
           </article>
         ))}
         {others.length > 60 && <p className="ucc-tiny">Showing the latest 60. Search to find older ones.</p>}

@@ -73,3 +73,9 @@ test("every object section of the app has an import rule", () => {
   const clearable = app.match(/const CLEARABLE_DATA_KEYS = \{([\s\S]*?)\n\};/)[1];
   for (const [, key] of clearable.matchAll(/(\w+): \{\}/g)) assert.match(src, new RegExp(`\\n  ${key}: \\{ key`), key);
 });
+test("merging again on a newer value keeps what another device just saved", () => {
+  const data = { classes: [{ id: "c2", subject: "A" }] };
+  const newer = { ...db(), classes: [...db().classes, { id: "phone", subject: "A", history: [] }] };
+  const again = planImport(newer, data, ["classes"], { newId: () => "x" }).sections[0].value;
+  assert.deepEqual(again.map(r => r.id), ["c1", "phone", "c2"]);
+});

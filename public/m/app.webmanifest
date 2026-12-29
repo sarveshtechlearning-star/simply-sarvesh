@@ -1,0 +1,21 @@
+{
+  "id": "/m/",
+  "name": "Simply Sarvesh",
+  "short_name": "Simply Sarvesh",
+  "description": "Morning and evening check-in",
+  "start_url": "/m/",
+  "scope": "/m/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#271c47",
+  "theme_color": "#271c47",
+  "icons": [
+    { "src": "/m/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/m/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/m/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Morning check-in", "url": "/m/?go=morning" },
+    { "name": "Evening check-in", "url": "/m/?go=evening" }
+  ]
+}

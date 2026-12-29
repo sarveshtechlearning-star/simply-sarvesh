@@ -1,4 +1,4 @@
-// Encrypts diary text in the browser, so the database only ever holds
+// Encrypts journal text in the browser, so the database only ever holds
 // scrambled text. A random key locks the entries; the passphrase locks that
 // key. Neither the passphrase nor the open key is ever sent or stored, so a
 // forgotten passphrase cannot be recovered by anyone.
