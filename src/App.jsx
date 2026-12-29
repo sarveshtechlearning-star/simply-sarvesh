@@ -228,7 +228,7 @@ const CSS = `
     display:flex; gap:8px; align-items:center; background:var(--red-soft); color:var(--red);
     border-radius:6px; padding:8px 12px; font-size:12.5px; font-weight:600; margin:8px 0;
   }
-  /* Today + Diary: the same palette as the rest of the app on plain white,
+  /* Today + Journal: the same palette as the rest of the app on plain white,
      with larger text and controls than the dense trackers. */
   .ucc-calm{
     --hot:#c93a22; background:#fff; font-size:16px;
@@ -297,12 +297,6 @@ const CSS = `
   .ucc-lock{max-width:460px;} .ucc-lock .ucc-input{width:100%; margin-top:6px;}
   .ucc-lock .hint{margin:-6px 0 14px; overflow-wrap:anywhere;}
   .ucc-lock .tick{display:flex; gap:10px; align-items:flex-start; margin-bottom:14px;} .ucc-lock .tick input{width:20px; height:20px; flex:none; margin:0;}
-  .ucc-photo{background:var(--grey-soft); border-radius:18px; padding:16px 18px; margin-bottom:22px;}
-  .ucc-photo p{margin:0 0 12px;} .ucc-photo [role]{margin:12px 0 0;}
-  .ucc-photo input{position:absolute; width:1px; height:1px; opacity:0;}
-  .ucc-calm .ucc-photo label.ucc-btn{background:var(--ink); color:#fff;}
-  .ucc-photo input:focus-visible + label{outline:3px solid var(--hot); outline-offset:2px;}
-  .ucc-photo input:disabled + label{opacity:.5; cursor:wait;}
   @media (max-width: 880px){
     .ucc-diary{grid-template-columns:minmax(0,1fr); gap:28px;}
     .ucc-calm-cols{grid-template:"plan" "tasks" "side" / minmax(0,1fr); gap:28px;}
@@ -3139,7 +3133,7 @@ function TodayTab({ db, updateSlice, onNavigate, personal }) {
 
       <div className="ucc-flex wrap ucc-calm-nav">
         {!isToday && <button className="ucc-btn" onClick={() => setDateISO(todayISO())}>Back to today</button>}
-        <button className="ucc-btn" onClick={() => onNavigate("diary")}>Open diary</button>
+        <button className="ucc-btn" onClick={() => onNavigate("diary")}>Open journal</button>
         <button className="ucc-btn" aria-pressed={hardDay} disabled={!personal.days} onClick={() => personal.change(dateISO, { hard: !hardDay })}>
           {hardDay ? "Show the full plan" : "Hard day"}
         </button>
@@ -6352,7 +6346,7 @@ function ImportExportTab({ db, updateSlice, personal }) {
           <button className="ucc-btn" onClick={exportAllExcel}><Download size={14} /> Export all as Excel</button>
           <button className="ucc-btn" onClick={exportJSON} disabled={!personal.days}><Download size={14} /> Export all as JSON</button>
         </div>
-        <p className="ucc-tiny">{personal.unlocked ? "The JSON file includes your private diary as readable text, so keep it safe." : "Your diary is locked, so the JSON file leaves its text out. Unlock it on the Diary tab first to include it."} The Excel file never has it.</p>
+        <p className="ucc-tiny">{personal.unlocked ? "The JSON file includes your private journal as readable text, so keep it safe." : "Your journal is locked, so the JSON file leaves its text out. Unlock it on the Journal tab first to include it."} The Excel file never has it.</p>
       </div>
     </div>
   );
@@ -6365,7 +6359,7 @@ function ImportExportTab({ db, updateSlice, personal }) {
 // unchanged from before sections existed.
 const TABS = [
   { id: "today", section: "today", label: "Today", icon: Home },
-  { id: "diary", section: "personal", label: "Diary", icon: NotebookPen },
+  { id: "diary", section: "personal", label: "Journal", icon: NotebookPen },
   { id: "bookJournal", section: "personal", label: "Book Journal", icon: BookOpen },
   { id: "health", section: "personal", label: "Health", icon: Activity },
   { id: "habits", section: "personal", label: "Habits", icon: ListChecks },

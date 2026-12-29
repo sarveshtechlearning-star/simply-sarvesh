@@ -75,7 +75,7 @@ summary will do.
   writes are kept for retry). `change()` ignores edits until loading has
   succeeded, because saving over an unread day would erase it — keep that.
   No AI feature reads the saved diary; don't add one without asking Sarvesh.
-  The one AI step reads only photos they upload (next bullet). It is
+  It is
   in the JSON export, but not in the Excel export, Weekly Review's email
   text, Search, or either `DangerZone` reset. The daily minimum is separate
   from the study streak and missed-days widgets.
@@ -95,20 +95,15 @@ summary will do.
 - **Diary text is hidden on screen until tapped (Dec 29, 2026, at Sarvesh's
   request)**, on web and phone: use `DiaryBox`/`PastEntry` (`src/personal.jsx`)
   for any diary text, never a plain textarea. Hidden text is not in the page.
-- **Diary photos (`api/read-diary.js`, a Vercel Function; Dec 29, 2026, at
-  Sarvesh's request)**: the Diary tab sends up to 4 shrunken photos, Claude
-  copies the handwriting into the four `DIARY_FIELDS`, and `addToDiary`
-  appends the text below anything already typed (with Undo). Photos and text
-  are never stored or logged by the function. Both directions are encrypted
-  between the device and the function (`src/photoSeal.js`, ECDH + AES-GCM, key
-  derived from `ANTHROPIC_API_KEY`), and an unencrypted request is refused. The
-  AI provider still sees the page; don't call it end-to-end past that. It needs `ANTHROPIC_API_KEY`
-  and `DIARY_OWNER_ID` (a Supabase user id) in Vercel, never with a `VITE_`
-  prefix. Sign-ups are open, so keep the owner check: without it anyone could
-  spend the AI credit. `npm run dev` does not serve `/api`.
+- **"Diary" is shown as "Journal" (Dec 30, 2026, at Sarvesh's request)**: every
+  label says Journal. Names inside the code and data stay `diary` (page id,
+  `diaryLock` row, `DIARY_FIELDS`); renaming the saved ones would lose entries.
+  Not the same as a plan task's own `journal` note, or Book Journal.
+- **Reading handwritten photos with AI was removed the same day at his
+  request**, with its function, SDK and settings. Don't bring it back unasked.
 - **Name and sections (Dec 29, 2026, at Sarvesh's request)**: the app is
   called Simply Sarvesh (`APP_NAME` in `src/appName.js`, and the title in
-  `index.html`). Each `TABS` entry has a `section`: `personal` (Diary,
+  `index.html`). Each `TABS` entry has a `section`: `personal` (Journal,
   Book Journal, Health, Habits, Finance),
   `work` (Office Tasks, Tech Roadmap, Tech Learning), `upsc` (every other tracker, Dashboard, Search, Weekly
   Review), or none of the three: `today`, and `app` for Import/Export and
@@ -1370,7 +1365,7 @@ present in `App.jsx` before inventing new ones.
 
 The repository has **no linter or CI/CD configuration**. `npm test` (Node's
 built-in runner, no dependency) covers only `src/routine.js`, `src/finance.js`, `src/habits.js`, `src/appName.js`,
-`src/saver.js`, `src/diaryLock.js`, `src/kvSync.js`, `src/phone/entries.js`, `src/photoSeal.js` and `api/read-diary.js` (with the AI call faked); `App.jsx` has no tests. Validate changes with `npm test` and
+`src/saver.js`, `src/diaryLock.js`, `src/kvSync.js` and `src/phone/entries.js`; `App.jsx` has no tests. Validate changes with `npm test` and
 `npm run build` at minimum, plus manual/logical review of the affected feature. Do not claim
 a change was "tested" if it wasn't. If a test/lint setup is added later,
 this section must be updated to reflect it, and agents should use it.

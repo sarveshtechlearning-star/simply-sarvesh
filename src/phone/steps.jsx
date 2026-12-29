@@ -283,7 +283,7 @@ export function MoneyStep({ db, save, day }) {
 }
 
 export function DiaryStep({ personal, day, mode }) {
-  if (!personal.days) return <section><p>{personal.failed ? "Could not load your diary." : "Loading your diary…"}</p>{personal.failed && <button className="btn" onClick={personal.load}>Try again</button>}</section>;
+  if (!personal.days) return <section><p>{personal.failed ? "Could not load your journal." : "Loading your journal…"}</p>{personal.failed && <button className="btn" onClick={personal.load}>Try again</button>}</section>;
   if (!personal.unlocked) return <section><p>Optional. Press Finish to leave it for today.</p><DiaryGate personal={personal} /></section>;
   const row = personal.days[day] || {};
   if (row.sealed) return <section><p role="alert">This entry could not be opened. It is still saved.</p></section>;
