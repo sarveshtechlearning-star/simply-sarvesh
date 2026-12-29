@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fromTemplate, toTemplate, weekDates } from "../src/routine.js";
+import { dayCounts, fromTemplate, toTemplate, weekDates } from "../src/routine.js";
 import { createSaver } from "../src/saver.js";
 
 test("weeks start on Monday and cross the year", () => {
@@ -13,6 +13,13 @@ test("a saved day keeps the timetable, not that day's journal or ticks", () => {
 test("a late start leaves out what came before it", () => {
   assert.deepEqual(fromTemplate([{ label: "A", time: "05:30" }, { label: "B", time: "08:00" }], "08:00").map(r => r.label), ["B"]);
   assert.deepEqual(fromTemplate(undefined, "05:30"), []);
+});
+test("a day counts once the reading or any planned task is done", () => {
+  const plan = (...blocks) => ({ blocks });
+  assert.equal(dayCounts(undefined, undefined), false);
+  assert.equal(dayCounts({ kept: true }, undefined), true);
+  assert.equal(dayCounts({}, plan({ done: false }, { done: true })), true);
+  assert.equal(dayCounts({}, plan({ done: false }, { done: true, skipped: true })), false);
 });
 test("a burst of edits lands on the latest value, one write at a time", async () => {
   let live = 0, max = 0, stored;

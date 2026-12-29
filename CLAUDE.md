@@ -137,6 +137,11 @@ summary will do.
   1500px wide, leads the right column below that, and follows the plan on
   phones. This replaces the stacked order described under the streak and
   Weekly Planner bullets.
+- **"This week" circles count finished tasks (Dec 29, 2026, at Sarvesh's
+  request)**: a day counts when the 15-minute reading is done OR any task in
+  that day's plan is ticked and not skipped (`dayCounts` in `src/routine.js`).
+  It is worked out from saved data and never stored; `kept` still means only
+  the reading. Weekly tasks don't count, because they have no finish date.
 - **This repo is public: never commit Sarvesh's personal timetable, plans or
   diary text**, including in tests, docs, commit messages and PRs.
 - **`updateSlice` (in `useDB`) serializes its Supabase writes per storage

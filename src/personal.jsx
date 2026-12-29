@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Camera, Check, ChevronLeft, ChevronRight, Lock } from "lucide-react";
 import { supabase } from "./supabaseClient.js";
 import { createSaver } from "./saver.js";
-import { addToDiary, DIARY_FIELDS, hasDiary, weekDates } from "./routine.js";
+import { addToDiary, dayCounts, DIARY_FIELDS, hasDiary, weekDates } from "./routine.js";
 import { changeLock, cleanPassphrase, createLock, hintGivesAway, MIN_PASSPHRASE, openDay, openLock, sealDay } from "./diaryLock.js";
 import { MAX_PHOTOS, readDiaryPhotos } from "./diaryPhoto.js";
 
@@ -272,7 +272,7 @@ const longDate = iso => {
 };
 
 // The sun climbs as the day's tasks are ticked off.
-export function DayHero({ dateISO, isToday, kept, hard, done, total, onPrev, onNext }) {
+export function DayHero({ dateISO, isToday, kept, counts, hard, done, total, onPrev, onNext }) {
   const progress = hard ? +kept : total ? done / total : 0;
   return (
     <header className="ucc-hero">
@@ -288,7 +288,7 @@ export function DayHero({ dateISO, isToday, kept, hard, done, total, onPrev, onN
       <div className="text">
         <div>
           <h1>{longDate(dateISO).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</h1>
-          <p aria-live="polite">{kept && `${isToday ? "Today" : "This day"} is kept. `}{hard ? "Hard day: only the reading counts." : total ? `${done} of ${total} tasks done` : "Nothing planned yet"}</p>
+          <p aria-live="polite">{counts && `${isToday ? "Today" : "This day"} counts. `}{hard ? "Hard day: only the reading counts." : total ? `${done} of ${total} tasks done` : "Nothing planned yet"}</p>
         </div>
         <div className="ucc-flex">
           <button onClick={onPrev} aria-label="Previous day"><ChevronLeft size={20} /></button>
@@ -305,7 +305,7 @@ export function DailyMinimum({ personal, dateISO }) {
   return (
     <div className="ucc-minimum">
       <h3>Read for 15 minutes</h3>
-      <p>{kept ? "This day is kept, whatever else happens." : "This alone makes it a kept day."}</p>
+      <p>{kept ? "This day counts, whatever else happens." : "This alone makes the day count."}</p>
       <button className="ucc-btn" onClick={() => personal.change(dateISO, { kept: !kept })}>
         {kept ? <><Check size={16} /> Done. Tap to undo</> : "I did it"}
       </button>
@@ -313,25 +313,25 @@ export function DailyMinimum({ personal, dateISO }) {
   );
 }
 
-export function WeekKept({ personal, dateISO, onSelectDate }) {
+export function WeekKept({ personal, plans, dateISO, onSelectDate }) {
   if (!personal.days) return null;
   const week = weekDates(dateISO);
-  const kept = week.filter(d => personal.days[d]?.kept).length;
+  const counted = week.filter(d => dayCounts(personal.days[d], plans[d])).length;
   return (
     <>
       <h3>This week</h3>
       <div className="ucc-week">
         {week.map(d => {
-          const date = longDate(d), on = personal.days[d]?.kept;
+          const date = longDate(d), on = dayCounts(personal.days[d], plans[d]);
           return (
             <button key={d} onClick={() => onSelectDate(d)} aria-current={d === dateISO ? "date" : undefined}
-              aria-label={`${date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}${on ? ", kept" : ""}`}>
+              aria-label={`${date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}${on ? ", counted" : ""}`}>
               <i className={on ? "kept" : ""}>{on ? "✓" : ""}</i>{date.toLocaleDateString(undefined, { weekday: "short" })}
             </button>
           );
         })}
       </div>
-      <p className="ucc-tiny">Read on {kept} of 7 days this week. Aim for 5. If you miss a day, just carry on.</p>
+      <p className="ucc-tiny">You finished at least one task on {counted} of 7 days this week. Aim for 5. If you miss a day, just carry on.</p>
     </>
   );
 }
