@@ -103,7 +103,7 @@ summary will do.
 - **Name and sections (Dec 29, 2026, at Sarvesh's request)**: the app is
   called Simply Sarvesh (`APP_NAME` in `src/appName.js`, and the title in
   `index.html`). Each `TABS` entry has a `section`: `personal` (Diary,
-  Book Journal, Health, Finance),
+  Book Journal, Health, Habits, Finance),
   `work` (Office Tasks, Tech Roadmap, Tech Learning), `upsc` (every other tracker, Dashboard, Search, Weekly
   Review), or none of the three: `today`, and `app` for Import/Export and
   Settings. A new page only needs a `TABS` entry and its `body` line. Desktop
@@ -159,6 +159,11 @@ summary will do.
   are `mentalLog`, `physicalReports` and `mentalReports`. The two report keys
   are also their Drive folder keys. Same rules as above: private, not
   encrypted, and out of Search, Weekly Review and the streak.
+- **Habits (Dec 29, 2026, at Sarvesh's request)**: `src/habits.jsx`, stored as
+  `habits`: `{ id, name, goal, done }` (`goal` days a week, `done` a list of
+  dates). Counts and streaks come from `src/habits.js` and are never stored.
+  Not in Excel import. Separate from the study streak and the 15-minute
+  reading. Private: never commit his real habits.
 - **Finance (Dec 29, 2026, at Sarvesh's request)**: `src/finance.jsx`, one
   page with its own sub-tabs: Dashboard, Monthly Expenses, Wedding Expenses,
   Savings, Loans, Emergency Fund. Stored as `expenses`, `weddingExpenses`,
@@ -1326,7 +1331,7 @@ present in `App.jsx` before inventing new ones.
 ## 10. Testing and validation
 
 The repository has **no linter or CI/CD configuration**. `npm test` (Node's
-built-in runner, no dependency) covers only `src/routine.js`, `src/finance.js`, `src/appName.js`,
+built-in runner, no dependency) covers only `src/routine.js`, `src/finance.js`, `src/habits.js`, `src/appName.js`,
 `src/saver.js`, `src/diaryLock.js` and `api/read-diary.js` (with the AI call faked); `App.jsx` has no tests. Validate changes with `npm test` and
 `npm run build` at minimum, plus manual/logical review of the affected feature. Do not claim
 a change was "tested" if it wasn't. If a test/lint setup is added later,

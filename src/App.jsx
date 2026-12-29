@@ -5,6 +5,7 @@ import { AREAS, averageOf, dayCounts, DIARY_FIELDS, fromTemplate, toTemplate } f
 import { DailyMinimum, DayHero, DiaryTab, MorningIntention, usePersonalDays, WeekKept } from "./personal.jsx";
 import { APP_TAGLINE, BrandMark, SectionHeader } from "./shell.jsx";
 import { FinanceTab } from "./finance.jsx";
+import { HabitsTab } from "./habits.jsx";
 import { APP_NAME, currentFolderName, OLD_APP_NAMES } from "./appName.js";
 import {
   Home, BookOpen, Layers, FileText, Library, BookMarked, Languages,
@@ -315,6 +316,17 @@ const CSS = `
   .ucc-stat{border:1px solid var(--line); border-radius:14px; padding:13px 15px; background:var(--surface);}
   .ucc-stat .n{font-size:26px; font-weight:600; color:var(--accent);}
   .ucc-stat .l{font-size:13px; color:var(--ink-muted); margin-top:1px;}
+  .ucc-habits{list-style:none; margin:0; padding:0;}
+  .ucc-habits li{display:grid; grid-template-columns:minmax(260px,1.2fr) minmax(330px,440px) minmax(130px,.6fr) auto; gap:10px 24px; align-items:center; padding:14px 0; border-bottom:1px solid var(--line);}
+  .ucc-habits .who{display:flex; gap:8px;} .ucc-habits .who input{flex:1; min-width:0; font-weight:600;}
+  .ucc-habits .days{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px;}
+  .ucc-habits .days button{border:0; background:none; padding:0; font:inherit; font-size:13px; color:var(--ink-muted); cursor:pointer;}
+  .ucc-habits .days button:disabled{opacity:.45; cursor:default;}
+  .ucc-habits .days i{display:grid; place-items:center; width:38px; height:38px; margin:4px auto 3px; border-radius:50%; background:var(--grey-soft); color:var(--ink); font-style:normal;}
+  .ucc-habits .days .on i{background:var(--accent); color:#fff;} .ucc-habits .days [aria-current] i{outline:2px solid var(--ink); outline-offset:2px;}
+  .ucc-habits .days button:focus-visible{outline:2px solid var(--ink); border-radius:8px;}
+  .ucc-habits .sum{font-size:14.5px;} .ucc-habits .sum span{display:block; color:var(--ink-muted); font-size:13.5px;}
+  @media (max-width:1150px){.ucc-habits li{grid-template-columns:minmax(0,1fr) auto;} .ucc-habits .who, .ucc-habits .days{grid-column:1 / -1;} .ucc-habits .days{max-width:440px;}}
   .ucc-tabbar.quiet{gap:18px; border-bottom:1px solid var(--line-strong);}
   .ucc-tabbar.quiet button, .ucc-tabbar.quiet button.active{background:none; border-radius:0; padding:8px 2px; margin-bottom:-1px; border:0; border-bottom:3px solid transparent; color:var(--ink-muted);}
   .ucc-tabbar.quiet button.active{color:var(--ink); border-bottom-color:var(--accent);}
@@ -554,7 +566,7 @@ const SYLLABUS_SEED = [
 const STORAGE_KEYS = [
   "settings", "syllabus", "classes", "reading", "singlePager", "ncert", "standardBooks",
   "tamilReading", "tamilWriting", "currentAffairs", "answerWriting", "topperCopies", "aiLearning",
-  "bookJournal", "healthLog", "mentalLog", "physicalReports", "mentalReports",
+  "bookJournal", "healthLog", "mentalLog", "physicalReports", "mentalReports", "habits",
   "expenses", "weddingExpenses", "savings", "loans", "emergencyFund", "financePlan",
   "dailyPlans", "dailyReviews", "weeklyReviews", "weeklyPlanner", "usualDays"
 ];
@@ -573,7 +585,7 @@ function defaultDB() {
     syllabus: SYLLABUS_SEED.map(s => ({ id: uid(), ...s, subtopic: "", microtopic: "", history: [] })),
     classes: [], reading: [], singlePager: [], ncert: [], standardBooks: [],
     tamilReading: [], tamilWriting: [], currentAffairs: [], answerWriting: [], topperCopies: [], aiLearning: [],
-    bookJournal: [], healthLog: [], mentalLog: [], physicalReports: [], mentalReports: [],
+    bookJournal: [], healthLog: [], mentalLog: [], physicalReports: [], mentalReports: [], habits: [],
     expenses: [], weddingExpenses: [], savings: [], loans: [], emergencyFund: [], financePlan: {},
     dailyPlans: {}, dailyReviews: {}, weeklyReviews: {},
     // { [weekStartISO_Monday]: { tasks: [{ id, text, status }] } } — status is
@@ -5917,7 +5929,7 @@ function SettingsTab({ db, updateSlice }) {
 const CLEARABLE_DATA_KEYS = {
   syllabus: [], classes: [], reading: [], singlePager: [], ncert: [], standardBooks: [],
   tamilReading: [], tamilWriting: [], currentAffairs: [], answerWriting: [], topperCopies: [], aiLearning: [],
-    bookJournal: [], healthLog: [], mentalLog: [], physicalReports: [], mentalReports: [],
+    bookJournal: [], healthLog: [], mentalLog: [], physicalReports: [], mentalReports: [], habits: [],
     expenses: [], weddingExpenses: [], savings: [], loans: [], emergencyFund: [], financePlan: {},
   dailyPlans: {}, dailyReviews: {}, weeklyReviews: {}, weeklyPlanner: {}, usualDays: {},
 };
@@ -5926,7 +5938,7 @@ const RESETTABLE_SECTION_LABELS = {
   ncert: "NCERT", standardBooks: "Standard Books", tamilReading: "Tamil Literature Reading",
   tamilWriting: "Tamil Literature Writing", currentAffairs: "Current Affairs", answerWriting: "GS Answer Writing",
   topperCopies: "Topper Copies", aiLearning: "Tech Learning", bookJournal: "Book Journal", healthLog: "Physical health: Activities",
-  mentalLog: "Mental health: Activities", physicalReports: "Physical health: Reports", mentalReports: "Mental health: Reports",
+  mentalLog: "Mental health: Activities", physicalReports: "Physical health: Reports", mentalReports: "Mental health: Reports", habits: "Habits",
   expenses: "Finance: Monthly expenses", weddingExpenses: "Finance: Wedding expenses", savings: "Finance: Savings", loans: "Finance: Loans",
   emergencyFund: "Finance: Emergency fund", financePlan: "Finance: Budgets and goals", dailyPlans: "Daily Plans", dailyReviews: "End-of-day reviews", weeklyReviews: "Weekly reviews",
   weeklyPlanner: "Weekly Planner", usualDays: "Usual days",
@@ -6057,7 +6069,7 @@ function DangerZone({ db, updateSlice }) {
         <div style={{ border: "1px solid var(--red)", background: "var(--red-soft)", borderRadius: 8, padding: 12 }}>
           <p className="ucc-tiny">
             This permanently clears <strong>Syllabus, Classes, Reading, Single Pager, NCERT, Standard Books,
-            Tamil Literature Reading &amp; Writing, Current Affairs, GS Answer Writing, Tech Learning, Book Journal, Health, Finance, all Daily
+            Tamil Literature Reading &amp; Writing, Current Affairs, GS Answer Writing, Tech Learning, Book Journal, Health, Habits, Finance, all Daily
             Plans, End-of-day reviews, and Weekly reviews.</strong> Your Settings (subjects, wake time, slot
             template) are kept exactly as configured. This cannot be undone. Every tracker's Drive folder is
             archived first — moved into a fresh dated folder under a shared "{ARCHIVE_ROOT_FOLDER_NAME}" folder in
@@ -6361,7 +6373,7 @@ function ImportExportTab({ db, updateSlice, personal }) {
     const wb = XLSX.utils.book_new();
     STORAGE_KEYS.filter(k => Array.isArray(db[k])).forEach(k => {
       const clean = db[k].map(({ history, ...rest }) => (rest.prepayments
-        ? { ...rest, prepayments: rest.prepayments.map(e => `${e.date}: ${e.amount} (${e.effect})`).join("; ") } : rest));
+        ? { ...rest, prepayments: rest.prepayments.map(e => `${e.date}: ${e.amount} (${e.effect})`).join("; ") } : rest.done instanceof Array ? { ...rest, done: rest.done.join(", ") } : rest));
       const ws = XLSX.utils.json_to_sheet(clean.length ? clean : [{}]);
       XLSX.utils.book_append_sheet(wb, ws, k.slice(0, 31));
     });
@@ -6459,6 +6471,7 @@ const TABS = [
   { id: "diary", section: "personal", label: "Diary", icon: NotebookPen },
   { id: "bookJournal", section: "personal", label: "Book Journal", icon: BookOpen },
   { id: "health", section: "personal", label: "Health", icon: Activity },
+  { id: "habits", section: "personal", label: "Habits", icon: ListChecks },
   { id: "finance", section: "personal", label: "Finance", icon: Wallet },
   { id: "officeTasks", section: "work", label: "Office Tasks", icon: ListChecks },
   { id: "techRoadmap", section: "work", label: "Tech Roadmap", icon: Milestone },
@@ -6524,6 +6537,7 @@ function Dashboard({ session }) {
   else if (tab === "diary") body = <DiaryTab personal={personal} dateISO={diaryDate} setDateISO={setDiaryDate} addDays={addDaysISO} formatDate={fmtDateLong} today={todayISO()} />;
   else if (tab === "bookJournal") body = <BookJournalTab db={db} updateSlice={updateSlice} />;
   else if (tab === "health") body = <HealthTab db={db} updateSlice={updateSlice} />;
+  else if (tab === "habits") body = <HabitsTab db={db} updateSlice={updateSlice} today={todayISO()} uid={uid} />;
   else if (tab === "finance") body = <FinanceTab db={db} updateSlice={updateSlice} today={todayISO()} Tracker={GenericTracker} />;
   else if (tab === "dashboard") body = <DashboardTab db={db} />;
   else if (tab === "classes") body = <ClassesTab db={db} updateSlice={updateSlice} />;
