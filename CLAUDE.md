@@ -161,7 +161,11 @@ summary will do.
   is never stored; add new sums there with a test. EMIs, wedding costs and the
   emergency fund each live in one tab only, so nothing counts twice. Left out
   of Search, Weekly Review and the study streak, and not encrypted. **Never
-  commit his real amounts.** `GenericTracker` gained `hideReorder` (rows shown
+  commit his real amounts.** Loans calculate: `loanSchedule` works out the EMI,
+  amount owed and end date from `borrowed`, `rate`, `months` and `startDate`
+  (first EMI), assuming EMIs are paid on time. The typed `emi`, `outstanding`
+  and `endDate` are only a fallback for loans without those details; use
+  `loanFigures`, never the raw fields. `GenericTracker` gained `hideReorder` (rows shown
   are a filtered set) and columns gained `inputWidth`.
 - **This repo is public: never commit Sarvesh's personal timetable, plans or
   diary text**, including in tests, docs, commit messages and PRs.

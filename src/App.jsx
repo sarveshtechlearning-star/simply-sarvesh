@@ -324,6 +324,21 @@ const CSS = `
   .ucc-meter i{display:block; height:12px; border-radius:6px; background:var(--grey-soft); overflow:hidden;}
   .ucc-meter b{display:block; height:100%; border-radius:6px; background:var(--accent);} .ucc-meter b.over{background:var(--red);}
   .ucc-meter p{margin:9px 0 10px; font-size:14.5px;}
+  .ucc-calc{white-space:nowrap; line-height:34px; font-weight:600;}
+  .ucc-chartread{margin:0 0 12px; font-size:14px; color:var(--ink-muted);} .ucc-chartread strong{color:var(--ink); margin-right:6px;}
+  .ucc-balance{position:relative; height:200px; border-bottom:1px solid var(--line-strong); cursor:crosshair; touch-action:pan-y;}
+  .ucc-balance svg{display:block; width:100%; height:100%; overflow:visible;}
+  .ucc-balance polygon{fill:var(--accent); opacity:.1;} .ucc-balance polyline{fill:none; stroke:var(--accent); stroke-width:2; vector-effect:non-scaling-stroke;}
+  .ucc-balance .rule{position:absolute; top:0; bottom:0; width:1px; background:var(--line-strong);}
+  .ucc-balance .dot{position:absolute; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; background:var(--accent); border:2px solid var(--surface);}
+  .ucc-axis{display:flex; justify-content:space-between; margin-top:6px; font-size:13px; color:var(--ink-muted);}
+  .ucc-key{display:flex; gap:16px;} .ucc-key i{display:inline-block; width:11px; height:11px; border-radius:3px; background:var(--accent);}
+  .ucc-years{display:flex; gap:2px;} .ucc-years > div{flex:1; min-width:0; text-align:center;}
+  .ucc-years .bar{display:flex; flex-direction:column; justify-content:flex-end; gap:2px; height:200px; max-width:34px; margin:0 auto; border-bottom:1px solid var(--line-strong);}
+  .ucc-years b{display:block; background:var(--accent);} .ucc-years b:first-child{border-radius:4px 4px 0 0;}
+  .ucc-years b.interest, .ucc-key i.interest{background:#4f7fc4;}
+  .ucc-years .lab{display:block; height:19px; margin-top:6px; font-size:13px; color:var(--ink-muted); white-space:nowrap;}
+  .ucc-yeartable{margin-top:12px; font-size:14px;} .ucc-yeartable summary{cursor:pointer;}
   .ucc-planinput{display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:14px;} .ucc-planinput input{width:130px;}
   .ucc-histrow{background:#faf8fd; font-size:12.5px; color:var(--ink-muted);}
   .ucc-histrow td{padding:6px 8px 10px 8px;}
@@ -2089,6 +2104,7 @@ function GenericTracker({ records, setRecords, columns, newRecord, emptyMessage,
   const filterConfig = useMemo(() => {
     const cfg = {};
     columns.forEach(col => {
+      if (col.noFilter) return; // calculated cells: the stored value is not what is shown
       if (col.filterType === "text") { cfg[col.key] = { type: "text", options: [] }; return; }
       const values = new Set();
       let hasComplexValue = false;
@@ -6097,8 +6113,8 @@ const IMPORT_TARGETS = {
     dupKey: r => normKey(r.name, r.kind),
   },
   loans: {
-    label: "Loans", fields: ["lender", "borrowed", "outstanding", "emi", "rate", "emiDay", "endDate", "status", "notes"],
-    aliases: { lender: ["loan", "lender"], borrowed: ["borrowed (₹)", "borrowed"], outstanding: ["still owed (₹)", "still owed", "outstanding"], emi: ["emi (₹)", "emi"], rate: ["interest (%)", "interest"], emiDay: ["emi day"], endDate: ["ends on"], status: ["status"], notes: ["notes"] },
+    label: "Loans", fields: ["lender", "borrowed", "rate", "months", "startDate", "outstanding", "emi", "endDate", "status", "notes"],
+    aliases: { lender: ["loan", "lender"], borrowed: ["borrowed (₹)", "borrowed"], outstanding: ["still owed (₹)", "still owed", "outstanding"], emi: ["emi (₹)", "emi"], rate: ["interest (% a year)", "interest (%)", "interest"], months: ["months"], startDate: ["first emi on"], endDate: ["ends on"], status: ["status"], notes: ["notes"] },
     dupKey: r => normKey(r.lender, r.borrowed),
   },
   emergencyFund: {
@@ -6123,7 +6139,7 @@ const IMPORT_FIELD_LABELS = {
   sleep: "Sleep (hours)", exercise: "Exercise", exerciseMinutes: "Exercise (min)", screenTime: "Screen time (hours)", energy: "Energy",
   what: "Spent on", category: "Category", amount: "Amount (₹)", item: "Item", paidTo: "Paid to", estimated: "Estimate (₹)", paid: "Paid (₹)", dueDate: "Next payment",
   name: "Name", kind: "Type", monthly: "Each month (₹)", target: "Goal (₹)", updated: "Updated on", lender: "Loan", borrowed: "Borrowed (₹)",
-  outstanding: "Still owed (₹)", emi: "EMI (₹)", rate: "Interest (%)", emiDay: "EMI day", endDate: "Ends on", direction: "In or out", place: "Kept in",
+  outstanding: "Still owed (₹)", emi: "EMI (₹)", rate: "Interest (% a year)", months: "Months", startDate: "First EMI on", endDate: "Ends on", direction: "In or out", place: "Kept in",
 };
 // A blank workbook with just the header row (friendly labels) for one
 // import target — lets someone fill it in offline in the exact shape the

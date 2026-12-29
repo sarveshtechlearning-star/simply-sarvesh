@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
-  addMonths, DEFAULT_EMERGENCY_MONTHS, EXPENSE_CATEGORIES, expensesFor, financeSummary, monthOf, num, rupees, SAVING_TYPES, WEDDING_CATEGORIES,
+  addMonths, DEFAULT_EMERGENCY_MONTHS, emiFor, EXPENSE_CATEGORIES, expensesFor, financeSummary, loanSchedule, monthOf, num, rupees, SAVING_TYPES, WEDDING_CATEGORIES,
 } from "./finance.js";
 
 const monthName = (m, style = "long") => new Date(`${m}-01T00:00`).toLocaleDateString("en-IN", { month: style, year: "numeric" });
@@ -206,8 +206,110 @@ function Savings({ db, updateSlice, today, Tracker }) {
   );
 }
 
+// What is owed after each EMI. Text sits outside the stretched SVG so it stays
+// readable; point or tap anywhere to read one month.
+function BalanceChart({ schedule: s }) {
+  const [at, setAt] = useState(null);
+  const k = at ?? s.paid, x = i => i / s.months * 100, y = b => 100 - b / s.balances[0] * 100;
+  const line = s.balances.map((b, i) => `${x(i)},${y(b)}`).join(" ");
+  const move = e => {
+    const box = e.currentTarget.getBoundingClientRect();
+    setAt(Math.min(s.months, Math.max(0, Math.round((e.clientX - box.left) / box.width * s.months))));
+  };
+  const when = k === 0 ? "Before the first EMI" : `After EMI ${k} of ${s.months}, ${monthName(addMonths(s.startMonth, k - 1), "short")}`;
+  return (
+    <>
+      <p className="ucc-chartread"><strong>{rupees(s.balances[k])} owed</strong> {when}{k === s.paid ? " (today)" : ""}</p>
+      <div className="ucc-balance" role="img" aria-label={`Amount owed falls from ${rupees(s.balances[0])} to zero by ${dayName(s.endDate)}. ${rupees(s.outstanding)} is owed today.`}
+        onPointerMove={move} onPointerDown={move} onPointerLeave={() => setAt(null)}>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <polygon points={`0,100 ${line} 100,100`} />
+          <polyline points={line} />
+        </svg>
+        <i className="rule" style={{ left: `${x(k)}%` }} />
+        <i className="dot" style={{ left: `${x(k)}%`, top: `${y(s.balances[k])}%` }} />
+      </div>
+      <div className="ucc-axis"><span>{monthName(s.startMonth, "short")}</span><span>{monthName(s.endDate.slice(0, 7), "short")}</span></div>
+    </>
+  );
+}
+
+function YearChart({ years }) {
+  const max = Math.max(...years.map(y => y.principal + y.interest));
+  const step = Math.ceil(years.length / 8);
+  return (
+    <>
+      <p className="ucc-chartread ucc-key"><span><i /> Principal</span><span><i className="interest" /> Interest</span></p>
+      <div className="ucc-years" aria-hidden="true">
+        {years.map((y, i) => (
+          <div key={y.year} title={`${y.year}: ${rupees(y.principal)} principal, ${rupees(y.interest)} interest`}>
+            <span className="bar">
+              {y.interest > 0 && <b className="interest" style={{ height: `${y.interest / max * 100}%` }} />}
+              <b style={{ height: `${y.principal / max * 100}%` }} />
+            </span>
+            <span className="lab">{i % step === 0 ? y.year : ""}</span>
+          </div>
+        ))}
+      </div>
+      <details className="ucc-yeartable">
+        <summary>See the numbers year by year</summary>
+        <div style={{ overflowX: "auto" }}>
+          <table className="ucc-table">
+            <thead><tr><th>Year</th><th>Principal</th><th>Interest</th><th>Owed at year end</th></tr></thead>
+            <tbody>{years.map(y => <tr key={y.year}><td>{y.year}</td><td>{rupees(y.principal)}</td><td>{rupees(y.interest)}</td><td>{rupees(y.left)}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </details>
+    </>
+  );
+}
+
+function LoanDetails({ loans, today }) {
+  const [id, setId] = useState(null);
+  const ready = loans.map(l => ({ loan: l, s: loanSchedule(l, today) })).filter(x => x.s);
+  if (!ready.length) {
+    return loans.length > 0 && <div className="ucc-card"><p className="ucc-tiny" style={{ margin: 0 }}>Fill in Borrowed, Interest, Months and First EMI on for a loan to see its charts here.</p></div>;
+  }
+  const { loan, s } = ready.find(x => x.loan.id === id) || ready.find(x => x.loan.status !== "Closed") || ready[0];
+  return (
+    <>
+      {ready.length > 1 && (
+        <label className="ucc-planinput" style={{ marginBottom: 14 }}>Show loan
+          <select className="ucc-select" style={{ width: "auto" }} value={loan.id} onChange={e => setId(e.target.value)}>
+            {ready.map(x => <option key={x.loan.id} value={x.loan.id}>{x.loan.lender || "Untitled loan"}</option>)}
+          </select>
+        </label>
+      )}
+      <div className="ucc-card">
+        <h3>{loan.lender || "Untitled loan"}</h3>
+        <Meter value={s.principalPaid} target={s.balances[0]}>
+          {s.paid} of {s.months} EMIs paid. {rupees(s.principalPaid)} of the {rupees(s.balances[0])} principal is paid back.
+        </Meter>
+        <Stats>
+          <Stat value={rupees(s.emi)} label="EMI" />
+          <Stat value={rupees(s.outstanding)} label="Principal still owed" />
+          <Stat value={rupees(s.interestPaid)} label="Interest paid so far" />
+          <Stat value={rupees(s.interestLeft)} label="Interest still to come" />
+          <Stat value={rupees(s.emi * s.months)} label="You'll pay in total" />
+        </Stats>
+      </div>
+      <div className="ucc-moneycols">
+        <div className="ucc-card"><h3>How the loan goes down</h3><BalanceChart key={loan.id} schedule={s} /></div>
+        <div className="ucc-card"><h3>What your EMIs pay for each year</h3><YearChart years={s.years} /></div>
+      </div>
+    </>
+  );
+}
+
 function Loans({ db, updateSlice, today, Tracker }) {
   const l = financeSummary(db, today).loans;
+  // Shows the calculated figure once there is one, and a box to type in until then.
+  const calculated = (key, label, type, figure) => ({
+    key, label, type: "custom", width: 130, noFilter: true,
+    render: (rec, _onChange, updateRecord) => figure(rec) ??
+      <input type={type} className="ucc-input" aria-label={label} style={{ width: type === "date" ? 140 : 115 }} value={rec[key] ?? ""} onChange={e => updateRecord({ [key]: e.target.value })} />,
+  });
+  const strong = text => <strong className="ucc-calc" title="Calculated">{text}</strong>;
   return (
     <>
       <Stats>
@@ -217,19 +319,23 @@ function Loans({ db, updateSlice, today, Tracker }) {
       </Stats>
       <div className="ucc-card">
         <h3>Loans</h3>
-        <p className="ucc-tiny">Update "Still owed" when your statement comes. Closed loans stay in the list but aren't counted. Don't write account numbers here.</p>
+        <p className="ucc-tiny">Fill in Borrowed, Interest, Months and First EMI on. The EMI, amount still owed and end date are then calculated, assuming every EMI is paid on time. Don't write account numbers here.</p>
         <Tracker records={db.loans} setRecords={u => updateSlice("loans", u)}
           columns={[
-            { key: "lender", label: "Loan", width: 180 },
-            money("borrowed", "Borrowed (₹)"), money("outstanding", "Still owed (₹)"), money("emi", "EMI (₹)", 120),
-            { key: "rate", label: "Interest (%)", type: "number", width: 90 },
-            { key: "emiDay", label: "EMI day", type: "number", width: 80 },
-            { key: "endDate", label: "Ends on", type: "date", width: 120 },
+            { key: "lender", label: "Loan", width: 170 },
+            money("borrowed", "Borrowed (₹)"),
+            { key: "rate", label: "Interest (% a year)", type: "number", width: 90 },
+            { key: "months", label: "Months", type: "number", width: 80 },
+            { key: "startDate", label: "First EMI on", type: "date", width: 120 },
+            calculated("emi", "EMI (₹)", "number", r => { const e = emiFor(r); return e === null ? null : strong(rupees(e)); }),
+            calculated("outstanding", "Still owed (₹)", "number", r => { const s = loanSchedule(r, today); return s && strong(rupees(s.outstanding)); }),
+            calculated("endDate", "Ends on", "date", r => { const s = loanSchedule(r, today); return s && strong(dayName(s.endDate)); }),
             { key: "status", label: "Status", type: "select", options: ["Open", "Closed"], width: 95 },
             { key: "notes", label: "Notes", type: "textarea", width: 180 },
           ]}
-          newRecord={() => ({ lender: "", borrowed: "", outstanding: "", emi: "", rate: "", emiDay: "", endDate: "", status: "Open", notes: "" })} />
+          newRecord={() => ({ lender: "", borrowed: "", rate: "", months: "", startDate: "", emi: "", outstanding: "", endDate: "", status: "Open", notes: "" })} />
       </div>
+      <LoanDetails loans={db.loans} today={today} />
     </>
   );
 }
