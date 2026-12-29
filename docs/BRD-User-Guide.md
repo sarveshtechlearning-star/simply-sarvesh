@@ -137,7 +137,7 @@ order:
 | 13 | **Topic Master** | Pick any syllabus row, see everything linked to it |
 | 14 | **Search** | Free-text search across topics/classes/notes/current affairs |
 | 15 | **Weekly Review** | Weekly stats + journal recap + "copy for email" |
-| 16 | **Import / Export** | Bulk Excel import, Excel/JSON export & backup |
+| 16 | **Import / Export** | Bulk Excel import, JSON restore, Excel/JSON export & backup |
 | 17 | **Settings** | Subjects list, daily plan template, danger zone (resets) |
 
 ---
@@ -291,6 +291,8 @@ credentials).
   then import. A blank template can be downloaded for any tracker first.
   Covers every tracker **except Topic Completion** (which has no
   standalone rows to import — it's a computed view of Syllabus).
+- **Import from JSON**: restore a file saved with "Export all as JSON". Shows
+  what is new or different in each section first, and never deletes anything.
 - **Export**: download everything as Excel or JSON for backup.
 
 > **Tester note**: for Classes / NCERT / Standard Books / Single Pager /
