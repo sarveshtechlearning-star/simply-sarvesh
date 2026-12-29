@@ -74,10 +74,24 @@ summary will do.
   `src/saver.js` (one write per day in flight, latest value wins, failed
   writes are kept for retry). `change()` ignores edits until loading has
   succeeded, because saving over an unread day would erase it — keep that.
-  No AI feature reads the diary; don't add one without asking Sarvesh. It is
+  No AI feature reads the saved diary; don't add one without asking Sarvesh.
+  The one AI step reads only photos they upload (next bullet). It is
   in the JSON export, but not in the Excel export, Weekly Review's email
   text, Search, or either `DangerZone` reset. The daily minimum is separate
   from the study streak and missed-days widgets.
+- **Diary photos (`api/read-diary.js`, a Vercel Function; Dec 29, 2026, at
+  Sarvesh's request)**: the Diary tab sends up to 4 shrunken photos, Claude
+  copies the handwriting into the four `DIARY_FIELDS`, and `addToDiary`
+  appends the text below anything already typed (with Undo). Photos and text
+  are never stored or logged by the function. It needs `ANTHROPIC_API_KEY`
+  and `DIARY_OWNER_ID` (a Supabase user id) in Vercel, never with a `VITE_`
+  prefix. Sign-ups are open, so keep the owner check: without it anyone could
+  spend the AI credit. `npm run dev` does not serve `/api`.
+- **Calm look for Today and Diary (Dec 29, 2026)**: `.ucc-calm` on `ucc-main`
+  re-points the colour tokens for those two tabs only; trackers keep the
+  original look. `DayHero`'s sun rises with ticked tasks. `PlanBlock` is one
+  line with its fields behind an expand button, "Add a task" is always
+  visible until Finalize, and `DayArc` sits in a closed `<details>`.
 - **This repo is public: never commit Sarvesh's personal timetable, plans or
   diary text**, including in tests, docs, commit messages and PRs.
 - **`updateSlice` (in `useDB`) serializes its Supabase writes per storage
@@ -212,7 +226,7 @@ summary will do.
     Books, and Single Pager all use it now that all four tag Micro Topics
     the same way; `recsForSyllabusRow` matches by scalar `syllabusId` +
     full-path text and is only for Reading's own lazily-created revision
-    records now). Today's Planner widgets (`computePendingTasks`), the
+    records now). The
     Dashboard's Overall Topic Completion %, `SyllabusTab`'s own progress
     stat, and Topic Master's "Topic completion" panel were all migrated to
     this pattern — if you touch any of those, keep them reading from
@@ -221,23 +235,13 @@ summary will do.
     migrated — it existed to nudge you to do a separate manual "class
     notes" step that no longer exists now that Class Notes derives straight
     from the class's own Completed status.
-  - **`computePendingTasks` has three categories, each powering its own
-    Today's Planner widget** (not one combined "Pending" list anymore):
-    "Pending" (a Class that's started but not finished with an ETA set, or
-    a topic whose Class Notes are done but Single Pager isn't — the
-    natural next step after a class), "Revision due" (a real
-    spaced-repetition schedule now, not "the moment Class Notes/Revision 1
-    finish" — Revision 1 at 7+ days and Revision 2 at 30+ days, both
-    measured from the same anchor: `statusCompletedAt` on whichever Single
-    Pager record actually got marked Completed, read from that record's
-    own change history, not just "is it Completed now"), and "Single
-    pager" (any topic with Class Notes *or* Standard Books *or* NCERT done
-    but no Single Pager yet — deliberately broader than "Pending"'s
-    Class-specific condition, since a topic's source material doesn't have
-    to come from a class). `statusCompletedAt(rec, fieldLabel)` is generic
-    — reusable anywhere else "when did this last become Completed" matters
-    — and returns the *most recent* match, so an undo-then-redo doesn't
-    anchor to a stale timestamp.
+  - **Today's Pending, Revision due, Single pager and Answer writing widgets
+    were removed Dec 29, 2026 at Sarvesh's request**, along with
+    `computePendingTasks`, `statusCompletedAt` and `SummaryCard`. Don't
+    reintroduce them. The trackers behind them are unchanged.
+  - **Streak and missed days are now two quiet lines in Today's side column**
+    (Dec 29, 2026), replacing the card and banner shapes described in the next
+    two bullets. How both are counted and coloured is unchanged.
   - **The Consistency streak widget sits beside "Today's plan", not in
     the summary grid below it** (`computeConsistencyStreak`; briefly
     tried in the header row beside Wake time/Day type on Sep 13, moved
@@ -1242,8 +1246,8 @@ present in `App.jsx` before inventing new ones.
 ## 10. Testing and validation
 
 The repository has **no linter or CI/CD configuration**. `npm test` (Node's
-built-in runner, no dependency) covers only `src/routine.js` and
-`src/saver.js`; `App.jsx` has no tests. Validate changes with `npm test` and
+built-in runner, no dependency) covers only `src/routine.js`,
+`src/saver.js` and `api/read-diary.js` (with the AI call faked); `App.jsx` has no tests. Validate changes with `npm test` and
 `npm run build` at minimum, plus manual/logical review of the affected feature. Do not claim
 a change was "tested" if it wasn't. If a test/lint setup is added later,
 this section must be updated to reflect it, and agents should use it.
