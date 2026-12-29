@@ -6,6 +6,9 @@ import { DailyMinimum, DayHero, DiaryTab, MorningIntention, usePersonalDays, Wee
 import { APP_TAGLINE, BrandMark, SectionHeader } from "./shell.jsx";
 import { FinanceTab } from "./finance.jsx";
 import { HabitsTab } from "./habits.jsx";
+import { createKvSync, kvStore } from "./kvSync.js";
+import { ENERGY_LEVELS, GS_PAPER_SHORT_TO_LONG, MENTAL_ACTIVITIES, MOODS, SKIP_REASONS } from "./options.js";
+import { computePlanTimes, DAY_TYPES, defaultDayType, initDayPlan, minutesToTimeInput, nextTaskDefaultTime, parseTimeToMinutes } from "./plan.js";
 import { APP_NAME, currentFolderName, OLD_APP_NAMES } from "./appName.js";
 import {
   Home, BookOpen, Layers, FileText, Library, BookMarked, Languages,
@@ -420,13 +423,9 @@ const CA_STATUS = ["To Read", "Read", "Noted"];
 const CA_SOURCES = ["The Hindu", "Indian Express", "PIB", "Other"];
 const AI_STATUS = ["Not Started", "In Progress", "Completed"];
 const BOOK_STATUS = ["To Read", "Reading", "Finished", "Stopped"];
-const ENERGY_LEVELS = ["Low", "Okay", "Good"];
-const MENTAL_ACTIVITIES = ["Meditation", "Breathing exercise", "Journaling", "Time outdoors", "Time with people", "Hobby", "Counselling or therapy", "Rest", "Other"];
-const MOODS = ["Very good", "Good", "Okay", "Low", "Very low"];
 const PHYSICAL_REPORTS = ["Blood test", "Scan or X-ray", "Full check-up", "Eye", "Dental", "Prescription", "Other"];
 const MENTAL_REPORTS = ["Assessment", "Doctor's note", "Session summary", "Prescription", "Other"];
 const TOPPER_STATUS = ["Not Completed", "Completed"];
-const SKIP_REASONS = ["Time shortage", "Office workload", "Fatigue", "Unexpected work", "Other"];
 // Enforced linear-flow chains for GenericTracker's "status" columns
 // (Sarvesh, Sep 13, 2026). A forward move may only reach the next stage,
 // except it may skip over a stage marked `optional` (used for Partially
@@ -462,15 +461,6 @@ function statusFlowChainFor(options) {
   return null;
 }
 const GS_PAPER_OPTIONS = ["GS Paper I", "GS Paper II", "GS Paper III", "GS Paper IV", "Essay", "CSAT", "Optional Paper I", "Optional Paper II", "Personality Test"];
-// GS_PAPERS (Answer Writing/Topper Copies' own short-form GS Paper field,
-// e.g. "GS1") and GS_PAPER_OPTIONS (Syllabus's long-form field, e.g. "GS
-// Paper I") are two different vocabularies for the same thing — comparing
-// them directly (s.gsPaper === rec.gsPaper) silently never matches. This
-// maps short to long so Answer Writing/Topper Copies can filter Syllabus
-// rows (Subject/Micro Topic options) by their own GS Paper correctly.
-const GS_PAPER_SHORT_TO_LONG = {
-  GS1: "GS Paper I", GS2: "GS Paper II", GS3: "GS Paper III", GS4: "GS Paper IV", Essay: "Essay",
-};
 
 // Maps the day-plan's generic task-status vocabulary onto whatever status
 // vocabulary a specific tracker uses, so picking a status in Today's plan
@@ -516,19 +506,6 @@ function defaultGsPaperForSubject(db, subject) {
   return SUBJECT_TO_GS_PAPER[subject] || "";
 }
 
-const DAY_TYPES = ["WFH", "WFO", "Weekend"];
-
-// Default Day Type per weekday, mirroring the real weekly WFH/WFO/Weekend
-// schedule — index 0 = Sunday..6 = Saturday to match Date#getDay() directly.
-// Sun=Weekend, Mon/Tue/Wed=WFO, Thu/Fri=WFH, Sat=Weekend. Edit this array
-// directly if the weekly schedule ever changes; every call site reads it
-// live via defaultDayType(), nothing else needs to change.
-const DEFAULT_DAY_TYPE_BY_WEEKDAY = ["Weekend", "WFO", "WFO", "WFO", "WFH", "WFH", "Weekend"];
-
-function defaultDayType(dateISO) {
-  const [y, m, d] = dateISO.split("-").map(Number);
-  return DEFAULT_DAY_TYPE_BY_WEEKDAY[new Date(y, m - 1, d).getDay()];
-}
 
 // Detailed subtopics intentionally left for the user to add / import from the real syllabus PDF.
 // "gsPaper" captures the exam structure; "subject" is left blank
@@ -628,11 +605,6 @@ function daysUntilISO(iso) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return Math.round((target - today) / 86400000);
 }
-function parseTimeToMinutes(t) {
-  if (!t) return 0;
-  const [h, m] = t.split(":").map(Number);
-  return h * 60 + (m || 0);
-}
 function minutesToTime(mins) {
   let m = Math.round(mins);
   const overflowDays = Math.floor(m / 1440);
@@ -640,17 +612,6 @@ function minutesToTime(mins) {
   const h = Math.floor(m / 60), mm = m % 60;
   const hh = String(h).padStart(2, "0"), mmS = String(mm).padStart(2, "0");
   return (overflowDays > 0 ? "+1d " : "") + `${hh}:${mmS}`;
-}
-// Same wraparound as minutesToTime, but without the "+1d " prefix — that
-// prefix is fine for a read-only display string (DayArc tooltips, Weekly
-// Review's block list) but is NOT a valid <input type="time"> value, and
-// would corrupt right back through parseTimeToMinutes if it were ever
-// stored in block.time and re-parsed. Use this, not minutesToTime, for
-// anything that feeds a time input or gets written into block.time.
-function minutesToTimeInput(mins) {
-  const m = ((Math.round(mins) % 1440) + 1440) % 1440;
-  const h = Math.floor(m / 60), mm = m % 60;
-  return `${String(h).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
 }
 function fmtHM(mins) {
   const m = Math.max(0, Math.round(mins));
@@ -1635,78 +1596,57 @@ function normalizeSettings(s) {
    ============================================================ */
 function useDB(userId) {
   const [db, setDb] = useState(null);
-  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(null);
   const [saveError, setSaveError] = useState(null);
+  const syncRef = useRef(null);
+  const [attempt, setAttempt] = useState(0);
 
+  // All saving goes through kvSync: one save per section in flight, and never
+  // over something the phone app or another tab saved meanwhile. If loading
+  // fails nothing can be edited, because saving over data that was never read
+  // would erase it.
   useEffect(() => {
-    let cancelled = false;
-    setLoaded(false);
-    (async () => {
-      const defaults = defaultDB();
-      const out = {};
-      try {
-        const { data, error } = await supabase.from("kv_store").select("key,value").eq("user_id", userId);
-        if (error) throw error;
-        const map = {};
-        (data || []).forEach(row => { map[row.key] = row.value; });
-        STORAGE_KEYS.forEach(k => { out[k] = map[k] !== undefined ? map[k] : defaults[k]; });
-        out.settings = normalizeSettings(out.settings);
-      } catch (e) {
-        STORAGE_KEYS.forEach(k => { out[k] = defaults[k]; });
-        if (!cancelled) setSaveError(`Could not load your data — ${e.message || e}`);
-      }
-      if (!cancelled) { setDb(out); setLoaded(true); }
-    })();
-    return () => { cancelled = true; };
-  }, [userId]);
-
-  // Persistence queue, one per storage key. Each updateSlice call used to
-  // fire its own independent, un-awaited upsert — fine for a single edit,
-  // but a burst of rapid edits to the SAME key (e.g. typing "120" fires
-  // three: duration:1, duration:12, duration:120) sends three concurrent
-  // requests with no ordering guarantee. Over a real network, they can
-  // complete out of order, and whichever lands LAST in the database wins
-  // — not necessarily the one dispatched last. That silently persists a
-  // mid-edit value, invisible until the next reload (local React state
-  // is unaffected in the moment, since it updates synchronously below,
-  // so this only shows up as "my edit didn't stick" after a refresh).
-  // pendingRef/flushingRef below serialize writes per key: only one
-  // upsert per key is ever in flight, and a new push while one is
-  // already flying just overwrites the pending value (coalescing a
-  // typing burst into a single write) rather than queuing every
-  // intermediate one — the loop in flushKey re-checks for a newer
-  // pending value after each write completes, so the true final value
-  // is always what eventually lands, regardless of network timing.
-  const pendingRef = useRef({});
-  const flushingRef = useRef({});
-  const flushKey = useCallback(async (key) => {
-    if (flushingRef.current[key]) return;
-    flushingRef.current[key] = true;
-    try {
-      while (pendingRef.current[key] && pendingRef.current[key].has) {
-        const { value } = pendingRef.current[key];
-        pendingRef.current[key] = { value: undefined, has: false };
-        const { error } = await supabase.from("kv_store")
-          .upsert({ user_id: userId, key, value, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" });
-        if (error) setSaveError(`Could not save "${key}" — ${error.message}`);
-      }
-    } finally {
-      flushingRef.current[key] = false;
-    }
-  }, [userId]);
-
-  const updateSlice = useCallback((key, updater) => {
-    setDb(prev => {
-      if (!prev) return prev;
-      const nextVal = typeof updater === "function" ? updater(prev[key]) : updater;
-      const next = { ...prev, [key]: nextVal };
-      pendingRef.current[key] = { value: nextVal, has: true };
-      flushKey(key);
-      return next;
+    let cancelled = false, ready = false;
+    const defaults = defaultDB();
+    const store = kvStore(supabase, userId, STORAGE_KEYS);
+    const shown = (key, value) => (key === "settings" ? normalizeSettings(value) : value);
+    const sync = createKvSync(store, {
+      initial: key => defaults[key],
+      onValue: (key, value) => { if (!cancelled) setDb(prev => prev && { ...prev, [key]: shown(key, value) }); },
+      onStatus: ({ state, key, error }) => { if (!cancelled) setSaveError(state === "error" ? `Could not save "${key}". Your change is still here and will be tried again. ${error}` : null); },
     });
-  }, [flushKey]);
+    syncRef.current = null;
+    setDb(null); setLoadError(null); setSaveError(null);
+    store.loadAll().then(rows => {
+      if (cancelled) return;
+      sync.seed(rows.map(r => ({ ...r, value: shown(r.key, r.value) })));
+      syncRef.current = sync;
+      ready = true;
+      setDb(Object.fromEntries(STORAGE_KEYS.map(k => [k, sync.get(k)])));
+    }).catch(e => { if (!cancelled) setLoadError(e.message || String(e)); });
 
-  return { db, loaded, updateSlice, saveError, setSaveError };
+    // Coming back to this page: send anything unsaved, then show what the
+    // phone saved. Failing here is harmless; the next return tries again.
+    const onReturn = () => { if (ready && document.visibilityState === "visible") sync.flushAll().then(sync.pull).catch(() => {}); };
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("focus", onReturn);
+    window.addEventListener("online", onReturn);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("focus", onReturn);
+      window.removeEventListener("online", onReturn);
+    };
+  }, [userId, attempt]);
+
+  // `updater` may run again on a newer value (see kvSync), so it must work
+  // from the value it is given, not from `db`.
+  const updateSlice = useCallback((key, updater) => {
+    syncRef.current?.change(key, typeof updater === "function" ? updater : () => updater);
+  }, []);
+  const retryLoad = useCallback(() => setAttempt(n => n + 1), []);
+
+  return { db, loaded: !!db, loadError, retryLoad, updateSlice, saveError };
 }
 
 /* ============================================================
@@ -2863,39 +2803,6 @@ function DayArc({ blocks, wakeMinutes, sleepMinutes }) {
 /* ============================================================
    PLANNER LOGIC
    ============================================================ */
-// No auto-generated slots: a fresh day plan starts with an empty task list.
-// `dayConfirmed` gates wake time/day type editing (set once, via the Confirm
-// button); `finalized` gates adding further tasks (set once, via Finalize
-// Today) but never gates editing a task's own time/duration.
-function initDayPlan(dateISO, settings, dayType) {
-  return {
-    date: dateISO,
-    wakeTime: settings.wakeTimeDefault,
-    dayType: dayType || defaultDayType(dateISO),
-    dayConfirmed: false,
-    finalized: false,
-    blocks: [],
-  };
-}
-
-// Each block carries its own explicit `time` (HH:MM), set when the task is
-// added (defaulting to right after the previous task) and freely editable
-// afterward — tasks no longer have to be contiguous. Plans saved before this
-// change have no `.time` on their blocks; for those we fall back to the old
-// cascading-cursor calculation so historical Daily/Weekly Review data still
-// renders exactly as it used to.
-function computePlanTimes(plan) {
-  const wakeMinutes = parseTimeToMinutes(plan.wakeTime);
-  let cursor = wakeMinutes;
-  const timed = (plan.blocks || []).map(b => {
-    const start = b.time != null ? parseTimeToMinutes(b.time) : cursor;
-    const dur = b.skipped ? 0 : Number(b.duration || 0);
-    const end = start + dur;
-    cursor = end;
-    return { ...b, start, end };
-  });
-  return { wakeMinutes, endMinutes: cursor, blocks: timed };
-}
 
 /* ============================================================
    PRIORITY / LINKING HELPERS
@@ -3033,7 +2940,8 @@ function TodayTab({ db, updateSlice, onNavigate, personal }) {
 
   useEffect(() => {
     if (!db.dailyPlans[dateISO]) {
-      updateSlice("dailyPlans", prev => ({ ...prev, [dateISO]: initDayPlan(dateISO, settings) }));
+      // Checked again inside: the phone may already have planned this day.
+      updateSlice("dailyPlans", prev => (prev[dateISO] ? prev : { ...prev, [dateISO]: initDayPlan(dateISO, settings) }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dateISO]);
@@ -3151,19 +3059,6 @@ function TodayTab({ db, updateSlice, onNavigate, personal }) {
   }
   function removeBlock(id) {
     setPlan(p => ({ ...p, blocks: p.blocks.filter(b => b.id !== id) }));
-  }
-  // Default time for a newly added task: right after whatever the last
-  // task in the list ends, including its own break, or wake time if the
-  // list is still empty. Just a starting point — the time input stays
-  // freely editable afterward.
-  function nextTaskDefaultTime(p) {
-    const { blocks } = computePlanTimes(p);
-    if (blocks.length === 0) return p.wakeTime;
-    const last = blocks[blocks.length - 1];
-    // start + duration (not `end`, which computePlanTimes zeroes for a
-    // skipped task) — otherwise a task added after a skipped last task
-    // would default to overlapping it.
-    return minutesToTimeInput(last.start + Number(last.duration || 0) + Number(last.break || 0));
   }
   function addTaskFromWeekly(taskId) {
     const task = availableWeeklyTasks.find(t => t.id === taskId);
@@ -6503,7 +6398,7 @@ const SECTIONS = [
 const tabsIn = section => TABS.filter(t => t.section === section);
 
 function Dashboard({ session }) {
-  const { db, loaded, updateSlice, saveError } = useDB(session.user.id);
+  const { db, loaded, loadError, retryLoad, updateSlice, saveError } = useDB(session.user.id);
   const [tab, setTab] = useState("today");
   const [lastTab, setLastTab] = useState({}); // { [section]: page last open there }
   const personal = usePersonalDays(session.user.id);
@@ -6519,7 +6414,14 @@ function Dashboard({ session }) {
     return (
       <div className="ucc-root">
         <style>{CSS}</style>
-        <div style={{ padding: 60, textAlign: "center", color: "var(--ink-muted)" }}>Loading your day…</div>
+        <div style={{ padding: 60, textAlign: "center", color: "var(--ink-muted)" }}>
+          {loadError ? (
+            <div role="alert">
+              <p>Could not load your data. Nothing has been changed. ({loadError})</p>
+              <button className="ucc-btn primary" onClick={() => { retryLoad(); personal.load(); }}>Try again</button>
+            </div>
+          ) : "Loading your day…"}
+        </div>
       </div>
     );
   }

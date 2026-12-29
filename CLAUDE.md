@@ -188,6 +188,31 @@ summary will do.
   interest from its own day, and future-dated ones count only as a plan.
   `GenericTracker` gained `hideReorder` (rows shown
   are a filtered set) and columns gained `inputWidth`.
+- **Phone check-in at `/m/` (Dec 29, 2026, at Sarvesh's request)**: a second
+  page of the same Vite build (`m/index.html`, `src/phone/`), installed from
+  Chrome as a home screen app. Same Supabase account and data, no tables of its
+  own. The goal is 5 minutes in the morning and 5 in the evening, with the web
+  app opened weekly to review. So every step can be passed with Next, and
+  topics, PDFs and tables stay in the web app; don't add them here. Morning:
+  wake, plan, diary. Evening: tasks, habits, study, body and mind, money, diary.
+  - `entries.js` (pure, tested) holds everything the phone can save, as plain
+    data that is safe to apply twice. Unsent entries wait in `localStorage`
+    until saved; diary text never does. If a tracker's columns change in
+    `App.jsx`, update its `STUDY` row there too.
+  - Before 4 am the evening check-in belongs to the day before; habits are then
+    locked, because only today can be ticked.
+  - Rows added from the phone are never "Completed", as that needs a PDF.
+  - `src/plan.js` and `src/options.js` hold rules and choices both apps use.
+- **Saving between devices (`src/kvSync.js`, Dec 29, 2026)**: `useDB` and the
+  phone both save through it. Each save names the `updated_at` it was based on;
+  if another device saved since, the newer value is fetched and the unsaved
+  changes are applied again on top. Therefore an `updateSlice` updater can run
+  more than once and **must work from the value it is given, never from `db`**.
+  Pages refresh when you return to them. Never write `kv_store` around it. If
+  loading fails, the app shows Try again: it used to fall back to
+  empty defaults, and the next edit would have saved those over real data.
+  This replaces the `pendingRef`/`flushingRef` queue described below; its
+  one-save-per-key ordering is kept, and failed saves are now retried.
 - **This repo is public: never commit Sarvesh's personal timetable, plans or
   diary text**, including in tests, docs, commit messages and PRs.
 - **`updateSlice` (in `useDB`) serializes its Supabase writes per storage
@@ -1339,7 +1364,7 @@ present in `App.jsx` before inventing new ones.
 
 The repository has **no linter or CI/CD configuration**. `npm test` (Node's
 built-in runner, no dependency) covers only `src/routine.js`, `src/finance.js`, `src/habits.js`, `src/appName.js`,
-`src/saver.js`, `src/diaryLock.js` and `api/read-diary.js` (with the AI call faked); `App.jsx` has no tests. Validate changes with `npm test` and
+`src/saver.js`, `src/diaryLock.js`, `src/kvSync.js`, `src/phone/entries.js` and `api/read-diary.js` (with the AI call faked); `App.jsx` has no tests. Validate changes with `npm test` and
 `npm run build` at minimum, plus manual/logical review of the affected feature. Do not claim
 a change was "tested" if it wasn't. If a test/lint setup is added later,
 this section must be updated to reflect it, and agents should use it.

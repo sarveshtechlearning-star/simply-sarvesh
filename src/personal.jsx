@@ -251,7 +251,7 @@ function LockForm({ personal, mode, onDone }) {
   );
 }
 
-function DiaryGate({ personal }) {
+export function DiaryGate({ personal }) {
   return personal.lock ? (
     <>
       <h3>Your diary is locked</h3>
