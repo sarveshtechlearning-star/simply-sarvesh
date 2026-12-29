@@ -132,6 +132,11 @@ summary will do.
   the `--gutter` side padding. Use `--gutter` rather than a `max-width` on one
   page. This replaced the 1180px limit and Classes' own wider one. His screen
   is about 1900px wide, so check wide layouts too.
+- **Today's columns (Dec 29, 2026, at Sarvesh's request)**: "This week's
+  tasks" must show without scrolling. It has its own far-right column from
+  1500px wide, leads the right column below that, and follows the plan on
+  phones. This replaces the stacked order described under the streak and
+  Weekly Planner bullets.
 - **This repo is public: never commit Sarvesh's personal timetable, plans or
   diary text**, including in tests, docs, commit messages and PRs.
 - **`updateSlice` (in `useDB`) serializes its Supabase writes per storage
