@@ -6,6 +6,7 @@ import { DailyMinimum, DayHero, DiaryTab, MorningIntention, usePersonalDays, Wee
 import { APP_TAGLINE, BrandMark, SectionHeader } from "./shell.jsx";
 import { FinanceTab } from "./finance.jsx";
 import { HabitsTab } from "./habits.jsx";
+import { JsonImport } from "./importJson.jsx";
 import { APP_NAME, currentFolderName, OLD_APP_NAMES } from "./appName.js";
 import {
   Home, BookOpen, Layers, FileText, Library, BookMarked, Languages,
@@ -6277,7 +6278,9 @@ function downloadImportTemplate(targetKey) {
   XLSX.writeFile(wb, `simply-sarvesh-${targetKey}-template.xlsx`);
 }
 
-function ImportExportTab({ db, updateSlice, personal }) {
+const JSON_SECTION_LABELS = { ...RESETTABLE_SECTION_LABELS, settings: "Settings" };
+
+function ImportExportTab({ db, updateSlice, personal, saveError }) {
   const [file, setFile] = useState(null);
   const [sheetNames, setSheetNames] = useState([]);
   const [sheet, setSheet] = useState("");
@@ -6450,6 +6453,8 @@ function ImportExportTab({ db, updateSlice, personal }) {
           </>
         )}
       </div>
+      <JsonImport db={db} updateSlice={updateSlice} personal={personal} keys={STORAGE_KEYS} labels={JSON_SECTION_LABELS}
+        newId={uid} onBackup={exportJSON} blocked={!!saveError} />
       <div className="ucc-card">
         <h3>Export / backup</h3>
         <div className="ucc-flex wrap">
@@ -6556,7 +6561,7 @@ function Dashboard({ session }) {
   else if (tab === "topics") body = <TopicMasterTab db={db} onNavigate={go} />;
   else if (tab === "search") body = <SearchTab db={db} />;
   else if (tab === "weekly") body = <WeeklyReviewTab db={db} updateSlice={updateSlice} />;
-  else if (tab === "importExport") body = <ImportExportTab db={db} updateSlice={updateSlice} personal={personal} />;
+  else if (tab === "importExport") body = <ImportExportTab db={db} updateSlice={updateSlice} personal={personal} saveError={saveError} />;
   else if (tab === "settings") body = <SettingsTab db={db} updateSlice={updateSlice} />;
 
   const navButton = t => (

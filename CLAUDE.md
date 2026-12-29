@@ -1170,6 +1170,17 @@ summary will do.
   too. Classes' `microtopics` is a tag array — import only accepts a
   single Micro Topic column and seeds it as the row's first tag; there's
   no bulk multi-tag import.
+- **JSON import (Dec 29, 2026, at Sarvesh's request)**: `JsonImport`
+  (`src/importJson.jsx`) restores an "Export all as JSON" file, or any part
+  of one. `src/importJson.js` works out the changes (pure, tested). It only
+  adds, or replaces when he picks "Use the file's version" (a backup downloads
+  first); it never deletes. Records match by `id`, not the Excel importer's
+  `dupKey`, which would drop real rows that share a subject. Syllabus rows
+  also match by path and records are relinked to them. Drive folder ids and
+  the diary lock are never imported, and existing diary words are never
+  replaced. **A new `STORAGE_KEYS` entry that is an object needs a rule in
+  `KEYED`, and a record field holding a list needs adding to `LISTS`**, or
+  import breaks or refuses it.
 - **Auth**: Supabase email/password, single-user by design.
 - **Icons**: `lucide-react`.
 - **Syllabus has no "Coverage" (Prelims Only/Mains Only/etc.) field anymore**
@@ -1339,7 +1350,7 @@ present in `App.jsx` before inventing new ones.
 
 The repository has **no linter or CI/CD configuration**. `npm test` (Node's
 built-in runner, no dependency) covers only `src/routine.js`, `src/finance.js`, `src/habits.js`, `src/appName.js`,
-`src/saver.js`, `src/diaryLock.js` and `api/read-diary.js` (with the AI call faked); `App.jsx` has no tests. Validate changes with `npm test` and
+`src/saver.js`, `src/diaryLock.js`, `src/importJson.js` and `api/read-diary.js` (with the AI call faked); `App.jsx` has no tests. Validate changes with `npm test` and
 `npm run build` at minimum, plus manual/logical review of the affected feature. Do not claim
 a change was "tested" if it wasn't. If a test/lint setup is added later,
 this section must be updated to reflect it, and agents should use it.
@@ -1528,14 +1539,8 @@ in one case, explicitly called "queued," but never actually made it
 into this section. Added now for Oct 1 pickup; none of them shipped
 same-day._
 
-- **JSON import for the Import/Export tab.** Queued by Sarvesh, Sep 6
-  (per the audit). Only Excel import currently exists on that tab; JSON
-  export/backup exists ("Export all as JSON" under EXPORT/BACKUP) but
-  there's no matching import path to restore from one. Scope per the
-  audit: parse the same JSON shape produced by "Export all as JSON,"
-  reuse the existing preview-before-import UX and dedup-key logic
-  already in place for Excel import, and validate against the same
-  per-tracker schemas Excel import already uses.
+- **JSON import for the Import/Export tab.** Shipped Dec 29, 2026; see
+  Section 4.
 - **Spaced-repetition suggestion for Revision 1/2.** Not a firm
   request — noted as a "still open" idea in the audit (e.g. +7/+21/+45
   day nudges off the Reading tab's revision1/revision2 fields). Worth a
