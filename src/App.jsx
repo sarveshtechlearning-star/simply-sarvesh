@@ -247,6 +247,13 @@ const CSS = `
   .ucc-hero button:focus-visible{outline:3px solid #fff;}
   .ucc-calm-nav{margin:16px 0 20px;}
   .ucc-calm-cols{display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:40px; align-items:start;}
+  /* Today: this week's tasks lead the right column, and get a column of their
+     own on wide screens, so they show without scrolling. */
+  .ucc-calm-cols{grid-template-areas:"plan tasks" "plan side"; grid-template-rows:auto 1fr; row-gap:28px;}
+  .ucc-calm-cols > section{grid-area:plan;} .ucc-calm-cols .tasks{grid-area:tasks;} .ucc-calm-cols .side{grid-area:side;}
+  @media (min-width:1500px){
+    .ucc-calm-cols{grid-template:"plan side tasks" / minmax(0,5fr) minmax(0,3fr) minmax(0,3fr);}
+  }
   .ucc-calm-cols aside > h3:not(:first-child){margin-top:28px;}
   .ucc-calm-setup label{display:grid; gap:4px;} .ucc-calm-setup .ucc-flex{align-items:flex-end; gap:12px;} .ucc-calm-setup p{margin-top:0;}
   .ucc-calm-add{margin-top:14px;} .ucc-calm-add .ucc-input{flex:1 1 180px; width:auto;} .ucc-calm-add .ucc-select{width:auto;}
@@ -290,7 +297,8 @@ const CSS = `
   .ucc-photo input:focus-visible + label{outline:3px solid var(--hot); outline-offset:2px;}
   .ucc-photo input:disabled + label{opacity:.5; cursor:wait;}
   @media (max-width: 880px){
-    .ucc-calm-cols, .ucc-diary{grid-template-columns:minmax(0,1fr); gap:28px;}
+    .ucc-diary{grid-template-columns:minmax(0,1fr); gap:28px;}
+    .ucc-calm-cols{grid-template:"plan" "tasks" "side" / minmax(0,1fr); gap:28px;}
     .ucc-hero{height:225px;} .ucc-hero .text{padding:18px;}
     .ucc-calm .ucc-btn{min-height:44px;}
   }
@@ -3254,7 +3262,13 @@ function TodayTab({ db, updateSlice, onNavigate, personal }) {
           )}
         </section>
 
-        <aside>
+        <aside className="tasks">
+          <h3>This week's tasks</h3>
+          <WeeklyTaskPanel db={db} updateSlice={updateSlice} weekStart={weekStartForDay} compact />
+          <p className="ucc-tiny">Set each week's tasks in Weekly Review.</p>
+        </aside>
+
+        <aside className="side">
           <WeekKept personal={personal} dateISO={dateISO} onSelectDate={setDateISO} />
           <MorningIntention personal={personal} dateISO={dateISO} onOpenDiary={() => onNavigate("diary")} />
           <h3>Study streak</h3>
@@ -3263,9 +3277,6 @@ function TodayTab({ db, updateSlice, onNavigate, personal }) {
             <span style={{ color: MISSED_DAYS_TONE_COLORS[missedDaysTone(missedDays)].solid }}><Frown size={18} /> <b>{missedDays}</b> day{missedDays === 1 ? "" : "s"} missed</span>
           </div>
           <p className="ucc-tiny">Any class, chapter, answer or single pager logged today keeps it going.</p>
-          <h3>This week's tasks</h3>
-          <WeeklyTaskPanel db={db} updateSlice={updateSlice} weekStart={weekStartForDay} compact />
-          <p className="ucc-tiny">Set each week's tasks in Weekly Review.</p>
         </aside>
       </div>
     </div>
