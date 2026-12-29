@@ -162,6 +162,8 @@ summary will do.
 - **Habits (Dec 29, 2026, at Sarvesh's request)**: `src/habits.jsx`, stored as
   `habits`: `{ id, name, goal, done }` (`goal` days a week, `done` a list of
   dates). Counts and streaks come from `src/habits.js` and are never stored.
+  Only today can be ticked or unticked, and name and goal are fixed once
+  confirmed on adding; don't add a way round either.
   Not in Excel import. Separate from the study streak and the 15-minute
   reading. Private: never commit his real habits.
 - **Finance (Dec 29, 2026, at Sarvesh's request)**: `src/finance.jsx`, one

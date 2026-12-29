@@ -318,10 +318,10 @@ const CSS = `
   .ucc-stat .l{font-size:13px; color:var(--ink-muted); margin-top:1px;}
   .ucc-habits{list-style:none; margin:0; padding:0;}
   .ucc-habits li{display:grid; grid-template-columns:minmax(260px,1.2fr) minmax(330px,440px) minmax(130px,.6fr) auto; gap:10px 24px; align-items:center; padding:14px 0; border-bottom:1px solid var(--line);}
-  .ucc-habits .who{display:flex; gap:8px;} .ucc-habits .who input{flex:1; min-width:0; font-weight:600;}
+  .ucc-habits .who{min-width:0; overflow-wrap:anywhere;} .ucc-habits .who strong{display:block; font-size:16px;} .ucc-habits .who span{color:var(--ink-muted); font-size:14px;}
   .ucc-habits .days{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px;}
   .ucc-habits .days button{border:0; background:none; padding:0; font:inherit; font-size:13px; color:var(--ink-muted); cursor:pointer;}
-  .ucc-habits .days button:disabled{opacity:.45; cursor:default;}
+  .ucc-habits .days button:disabled{cursor:default;} .ucc-habits .days .later{opacity:.45;}
   .ucc-habits .days i{display:grid; place-items:center; width:38px; height:38px; margin:4px auto 3px; border-radius:50%; background:var(--grey-soft); color:var(--ink); font-style:normal;}
   .ucc-habits .days .on i{background:var(--accent); color:#fff;} .ucc-habits .days [aria-current] i{outline:2px solid var(--ink); outline-offset:2px;}
   .ucc-habits .days button:focus-visible{outline:2px solid var(--ink); border-radius:8px;}
@@ -6537,7 +6537,7 @@ function Dashboard({ session }) {
   else if (tab === "diary") body = <DiaryTab personal={personal} dateISO={diaryDate} setDateISO={setDiaryDate} addDays={addDaysISO} formatDate={fmtDateLong} today={todayISO()} />;
   else if (tab === "bookJournal") body = <BookJournalTab db={db} updateSlice={updateSlice} />;
   else if (tab === "health") body = <HealthTab db={db} updateSlice={updateSlice} />;
-  else if (tab === "habits") body = <HabitsTab db={db} updateSlice={updateSlice} today={todayISO()} uid={uid} />;
+  else if (tab === "habits") body = <HabitsTab db={db} updateSlice={updateSlice} todayISO={todayISO} uid={uid} />;
   else if (tab === "finance") body = <FinanceTab db={db} updateSlice={updateSlice} today={todayISO()} Tracker={GenericTracker} />;
   else if (tab === "dashboard") body = <DashboardTab db={db} />;
   else if (tab === "classes") body = <ClassesTab db={db} updateSlice={updateSlice} />;
