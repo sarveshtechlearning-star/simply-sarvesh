@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import * as XLSX from "xlsx";
 import { supabase } from "./supabaseClient.js";
-import { AREAS, fromTemplate, toTemplate } from "./routine.js";
+import { AREAS, DIARY_FIELDS, fromTemplate, toTemplate } from "./routine.js";
 import { DailyMinimum, DayHero, DiaryTab, MorningIntention, usePersonalDays, WeekKept } from "./personal.jsx";
 import {
   Home, BookOpen, Layers, FileText, Library, BookMarked, Languages,
@@ -268,6 +268,8 @@ const CSS = `
   .ucc-diary-field textarea{margin-top:6px; font-weight:400;}
   .ucc-diary article{border-top:1px solid var(--line); margin-top:12px; padding-top:6px;}
   .ucc-diary article p{margin:4px 0 8px; white-space:pre-wrap; overflow-wrap:anywhere;}
+  .ucc-lock{max-width:460px;} .ucc-lock .ucc-input{width:100%; margin-top:6px;}
+  .ucc-lock .tick{display:flex; gap:10px; align-items:flex-start; margin-bottom:14px;} .ucc-lock .tick input{width:20px; height:20px; flex:none; margin:0;}
   .ucc-photo{background:var(--grey-soft); border-radius:18px; padding:16px 18px; margin-bottom:22px;}
   .ucc-photo p{margin:0 0 12px;} .ucc-photo [role]{margin:12px 0 0;}
   .ucc-photo input{position:absolute; width:1px; height:1px; opacity:0;}
@@ -3223,7 +3225,7 @@ function TodayTab({ db, updateSlice, onNavigate, personal }) {
 
         <aside>
           <WeekKept personal={personal} dateISO={dateISO} onSelectDate={setDateISO} />
-          <MorningIntention personal={personal} dateISO={dateISO} />
+          <MorningIntention personal={personal} dateISO={dateISO} onOpenDiary={() => onNavigate("diary")} />
           <h3>Study streak</h3>
           <div className="ucc-calm-streak">
             <span style={{ color: STREAK_TONE_COLORS[streakTone(consistencyStreak)].solid }}><Flame size={18} /> <b>{consistencyStreak}</b> day{consistencyStreak === 1 ? "" : "s"} streak</span>
@@ -6042,7 +6044,11 @@ function ImportExportTab({ db, updateSlice, personal }) {
     XLSX.writeFile(wb, "upsc-2027-export.xlsx");
   }
   function exportJSON() {
-    downloadBlob(JSON.stringify({ ...db, personalDays: personal.days }, null, 2), "upsc-2027-export.json", "application/json");
+    const personalDays = Object.fromEntries(Object.entries(personal.days).map(([d, { sealed, ...rest }]) => {
+      if (!personal.unlocked) DIARY_FIELDS.forEach(([k]) => delete rest[k]);
+      return [d, rest];
+    }));
+    downloadBlob(JSON.stringify({ ...db, personalDays }, null, 2), "upsc-2027-export.json", "application/json");
   }
 
   return (
@@ -6113,7 +6119,7 @@ function ImportExportTab({ db, updateSlice, personal }) {
           <button className="ucc-btn" onClick={exportAllExcel}><Download size={14} /> Export all as Excel</button>
           <button className="ucc-btn" onClick={exportJSON} disabled={!personal.days}><Download size={14} /> Export all as JSON</button>
         </div>
-        <p className="ucc-tiny">The JSON file includes your private diary. The Excel file does not.</p>
+        <p className="ucc-tiny">{personal.unlocked ? "The JSON file includes your private diary as readable text, so keep it safe." : "Your diary is locked, so the JSON file leaves its text out. Unlock it on the Diary tab first to include it."} The Excel file never has it.</p>
       </div>
     </div>
   );

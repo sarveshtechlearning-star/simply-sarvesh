@@ -79,6 +79,17 @@ summary will do.
   in the JSON export, but not in the Excel export, Weekly Review's email
   text, Search, or either `DangerZone` reset. The daily minimum is separate
   from the study streak and missed-days widgets.
+- **Diary lock (`src/diaryLock.js`, Dec 29, 2026, at Sarvesh's request)**:
+  the four `DIARY_FIELDS` are encrypted in the browser (AES-GCM) and saved
+  as one `sealed` value; `kept` and `hard` stay readable. A random key locks
+  the entries, and the passphrase (PBKDF2) locks that key, kept in the
+  `kv_store` row `diaryLock`. That row is deliberately NOT in `STORAGE_KEYS`
+  or `CLEARABLE_DATA_KEYS`: deleting or replacing it loses the diary for
+  good, so it is only ever inserted, or updated by a passphrase change. The
+  passphrase and open key live in memory only and are never sent, stored or
+  logged. `change()` refuses diary text while locked. A day that cannot be
+  opened stays sealed, never overwritten. The JSON export leaves diary text
+  out while locked. A server-side feature can't read the diary by design.
 - **Diary photos (`api/read-diary.js`, a Vercel Function; Dec 29, 2026, at
   Sarvesh's request)**: the Diary tab sends up to 4 shrunken photos, Claude
   copies the handwriting into the four `DIARY_FIELDS`, and `addToDiary`
@@ -1247,7 +1258,7 @@ present in `App.jsx` before inventing new ones.
 
 The repository has **no linter or CI/CD configuration**. `npm test` (Node's
 built-in runner, no dependency) covers only `src/routine.js`,
-`src/saver.js` and `api/read-diary.js` (with the AI call faked); `App.jsx` has no tests. Validate changes with `npm test` and
+`src/saver.js`, `src/diaryLock.js` and `api/read-diary.js` (with the AI call faked); `App.jsx` has no tests. Validate changes with `npm test` and
 `npm run build` at minimum, plus manual/logical review of the affected feature. Do not claim
 a change was "tested" if it wasn't. If a test/lint setup is added later,
 this section must be updated to reflect it, and agents should use it.
