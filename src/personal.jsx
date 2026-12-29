@@ -3,7 +3,7 @@ import { Camera, Check, ChevronLeft, ChevronRight, Lock } from "lucide-react";
 import { supabase } from "./supabaseClient.js";
 import { createSaver } from "./saver.js";
 import { addToDiary, DIARY_FIELDS, hasDiary, weekDates } from "./routine.js";
-import { changeLock, cleanPassphrase, createLock, MIN_PASSPHRASE, openDay, openLock, sealDay } from "./diaryLock.js";
+import { changeLock, cleanPassphrase, createLock, hintGivesAway, MIN_PASSPHRASE, openDay, openLock, sealDay } from "./diaryLock.js";
 import { MAX_PHOTOS, readDiaryPhotos } from "./diaryPhoto.js";
 
 /* Personal days: the daily minimum, "hard day" and the diary. Stored one row
@@ -113,8 +113,9 @@ export function usePersonalDays(userId) {
     await saver.flushAll();
   }, [saver]);
 
-  const setUpLock = useCallback(async passphrase => {
-    const { record, key } = await createLock(passphrase);
+  const setUpLock = useCallback(async (passphrase, hint) => {
+    const { record: locked, key } = await createLock(passphrase);
+    const record = { ...locked, hint };
     // insert, not upsert: replacing an existing lock would lose the diary.
     const { error } = await supabase.from("kv_store").insert({ user_id: userId, key: LOCK_KEY, value: record });
     if (error) {
@@ -129,10 +130,12 @@ export function usePersonalDays(userId) {
 
   const unlock = useCallback(async passphrase => applyKey(await openLock(lock, passphrase)), [lock, applyKey]);
 
-  const changePassphrase = useCallback(async (from, to) => {
+  // `to` is empty when only the hint changes; the passphrase is checked anyway.
+  const changePassphrase = useCallback(async (from, to, hint) => {
     const current = await fetchLock().catch(() => null);
-    if (!current) throw new Error("Could not reach your diary lock. Your passphrase has not changed.");
-    const record = await changeLock(current, from, to);
+    if (!current) throw new Error("Could not reach your diary lock. Nothing has changed.");
+    if (!to) await openLock(current, from);
+    const record = { ...(to ? await changeLock(current, from, to) : current), hint };
     const { data, error } = await supabase.from("kv_store").update({ value: record, updated_at: new Date().toISOString() })
       .eq("user_id", userId).eq("key", LOCK_KEY).eq("value->>key", current.key).select("key");
     if (error || !data.length) throw new Error("Could not confirm the change. Lock the diary, then check which passphrase opens it.");
@@ -204,20 +207,23 @@ function Passphrase({ label, value, onChange, show }) {
   );
 }
 
-// mode: "setup" (no lock yet), "open" (locked) or "change" (a new passphrase).
+// mode: "setup" (no lock yet), "open" (locked), "change" (a new passphrase) or
+// "hint" (same passphrase, new hint).
 function LockForm({ personal, mode, onDone }) {
   const [old, setOld] = useState(""), [pass, setPass] = useState(""), [again, setAgain] = useState("");
+  const [hint, setHint] = useState(personal.lock?.hint || "");
   const [show, setShow] = useState(false), [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const fresh = mode !== "open";
+  const fresh = mode === "setup" || mode === "change";
   async function submit(e) {
     e.preventDefault();
     if (fresh && cleanPassphrase(pass).length < MIN_PASSPHRASE) return setError(`Please use at least ${MIN_PASSPHRASE} characters. Four or five unrelated words work well.`);
     if (fresh && cleanPassphrase(pass) !== cleanPassphrase(again)) return setError("The two passphrases are different. Please type them again.");
     if (fresh && !sure) return setError("Please tick the box first.");
+    if (mode !== "open" && hintGivesAway(hint, pass)) return setError("The hint contains part of your passphrase. Please write something only you would understand.");
     setBusy(true); setError("");
     try {
-      await (mode === "setup" ? personal.setUpLock(pass) : mode === "open" ? personal.unlock(pass) : personal.changePassphrase(old, pass));
+      await (mode === "setup" ? personal.setUpLock(pass, hint.trim()) : mode === "open" ? personal.unlock(pass) : mode === "hint" ? personal.changePassphrase(pass, "", hint.trim()) : personal.changePassphrase(old, pass, hint.trim()));
       onDone?.();
     } catch (err) {
       setError(err.message);
@@ -230,10 +236,17 @@ function LockForm({ personal, mode, onDone }) {
       {mode === "change" && <Passphrase label="Current passphrase" value={old} onChange={setOld} show={show} />}
       <Passphrase label={mode === "change" ? "New passphrase" : "Diary passphrase"} value={pass} onChange={setPass} show={show} />
       {fresh && <Passphrase label="Type it again" value={again} onChange={setAgain} show={show} />}
+      {mode === "open" && personal.lock.hint && <p className="hint">Hint: {personal.lock.hint}</p>}
+      {mode !== "open" && (
+        <label className="ucc-diary-field">Hint (optional)
+          <input className="ucc-input" maxLength={120} autoComplete="off" value={hint} onChange={e => setHint(e.target.value)} />
+          <span className="ucc-tiny">Shown on the lock screen and saved as readable text, so don't write the passphrase itself.</span>
+        </label>
+      )}
       <label className="tick"><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} /> Show what I type</label>
       {fresh && <label className="tick"><input type="checkbox" checked={sure} onChange={e => setSure(e.target.checked)} /> I have written it down somewhere safe. If I forget it, nobody can open my diary again.</label>}
       {error && <p role="alert" style={{ color: "var(--red)" }}>{error}</p>}
-      <button className="ucc-btn primary" disabled={busy || !pass}><Lock size={16} /> {busy ? "One moment…" : mode === "setup" ? "Lock my diary" : mode === "open" ? "Unlock" : "Change passphrase"}</button>
+      <button className="ucc-btn primary" disabled={busy || !pass}><Lock size={16} /> {busy ? "One moment…" : mode === "setup" ? "Lock my diary" : mode === "open" ? "Unlock" : mode === "hint" ? "Save hint" : "Change passphrase"}</button>
     </form>
   );
 }
@@ -389,7 +402,7 @@ function DiaryPhoto({ personal, dateISO }) {
 
 export function DiaryTab({ personal, dateISO, setDateISO, addDays, formatDate, today }) {
   const [query, setQuery] = useState("");
-  const [changing, setChanging] = useState(false);
+  const [changing, setChanging] = useState(""); // "", "change" or "hint"
   const [note, setNote] = useState("");
   if (!personal.days) return <div className="ucc-card"><LoadState personal={personal} what="your diary" /></div>;
   if (!personal.unlocked) return <div className="ucc-card"><DiaryGate personal={personal} /></div>;
@@ -420,10 +433,11 @@ export function DiaryTab({ personal, dateISO, setDateISO, addDays, formatDate, t
         <p className="ucc-tiny">Saves as you type, scrambled with your passphrase. It locks after 10 minutes without use, and whenever this page is reloaded. AI sees only the photos you upload, not your saved diary. Photos are not kept in this app.</p>
         <div className="ucc-flex wrap">
           <button className="ucc-btn" onClick={async () => { setNote(await personal.lockNow() ? "" : "Not locked yet, because your last words are not saved. Please try again."); }}><Lock size={16} /> Lock now</button>
-          <button className="ucc-btn ghost" aria-expanded={changing} onClick={() => { setChanging(!changing); setNote(""); }}>Change passphrase</button>
+          <button className="ucc-btn ghost" aria-expanded={changing === "hint"} onClick={() => { setChanging(changing === "hint" ? "" : "hint"); setNote(""); }}>{personal.lock.hint ? "Change hint" : "Add a hint"}</button>
+          <button className="ucc-btn ghost" aria-expanded={changing === "change"} onClick={() => { setChanging(changing === "change" ? "" : "change"); setNote(""); }}>Change passphrase</button>
         </div>
         {note && <p role="status">{note}</p>}
-        {changing && <LockForm personal={personal} mode="change" onDone={() => { setChanging(false); setNote("Your passphrase is changed."); }} />}
+        {changing && <LockForm key={changing} personal={personal} mode={changing} onDone={() => { setNote(changing === "hint" ? "Your hint is saved." : "Your passphrase is changed."); setChanging(""); }} />}
       </div>
       <div className="ucc-card">
         <h3>Other days</h3>

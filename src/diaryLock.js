@@ -33,6 +33,14 @@ async function unwrap(record, passphrase) {
   }
 }
 
+// The hint is saved readable, so it must not give any of the words away.
+const words = t => cleanPassphrase(t).toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(w => w.length > 2);
+export const hintGivesAway = (hint, passphrase) => {
+  const squash = t => cleanPassphrase(t).toLowerCase().replace(/\s+/g, "");
+  const flat = squash(hint);
+  return flat.includes(squash(passphrase)) || words(passphrase).some(w => flat.includes(w));
+};
+
 export async function createLock(passphrase) {
   const raw = random(32);
   return { record: await wrap(raw, passphrase), key: await importKey(raw) };

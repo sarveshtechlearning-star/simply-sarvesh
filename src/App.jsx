@@ -269,6 +269,7 @@ const CSS = `
   .ucc-diary article{border-top:1px solid var(--line); margin-top:12px; padding-top:6px;}
   .ucc-diary article p{margin:4px 0 8px; white-space:pre-wrap; overflow-wrap:anywhere;}
   .ucc-lock{max-width:460px;} .ucc-lock .ucc-input{width:100%; margin-top:6px;}
+  .ucc-lock .hint{margin:-6px 0 14px; overflow-wrap:anywhere;}
   .ucc-lock .tick{display:flex; gap:10px; align-items:flex-start; margin-bottom:14px;} .ucc-lock .tick input{width:20px; height:20px; flex:none; margin:0;}
   .ucc-photo{background:var(--grey-soft); border-radius:18px; padding:16px 18px; margin-bottom:22px;}
   .ucc-photo p{margin:0 0 12px;} .ucc-photo [role]{margin:12px 0 0;}

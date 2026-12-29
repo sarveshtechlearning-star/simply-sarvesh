@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { changeLock, createLock, openDay, openLock, sealDay } from "../src/diaryLock.js";
+import { changeLock, createLock, hintGivesAway, openDay, openLock, sealDay } from "../src/diaryLock.js";
 
 const DAY = "2027-01-02", entry = { kept: true, intention: "Sample line", well: "பயணம் ☀", way: "", next: "" };
 
@@ -33,4 +33,9 @@ test("plain text from an old open page is added, not lost or doubled", async () 
   const row = await sealDay(DAY, entry, key);
   const opened = await openDay(DAY, { ...row, intention: "Sample line", well: "New words" }, key);
   assert.deepEqual([opened.intention, opened.well, opened.sealed], ["Sample line", "பயணம் ☀\nNew words", undefined]);
+});
+test("a hint may not contain words from the passphrase", () => {
+  const pass = "Sample River two Clocks";
+  for (const bad of ["the river one", "sampleriver", "two  clocks", "my CLOCKS"]) assert.equal(hintGivesAway(bad, pass), true, bad);
+  for (const ok of ["", "that school trip"]) assert.equal(hintGivesAway(ok, pass), false, ok);
 });

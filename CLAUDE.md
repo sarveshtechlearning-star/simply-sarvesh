@@ -86,6 +86,8 @@ summary will do.
   `kv_store` row `diaryLock`. That row is deliberately NOT in `STORAGE_KEYS`
   or `CLEARABLE_DATA_KEYS`: deleting or replacing it loses the diary for
   good, so it is only ever inserted, or updated by a passphrase change. The
+  optional hint is saved readable in that same row, and `hintGivesAway`
+  refuses one that contains a passphrase word. The
   passphrase and open key live in memory only and are never sent, stored or
   logged. `change()` refuses diary text while locked. A day that cannot be
   opened stays sealed, never overwritten. The JSON export leaves diary text
