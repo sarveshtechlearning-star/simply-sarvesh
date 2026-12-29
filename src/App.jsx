@@ -3340,9 +3340,7 @@ function TodayTab({ db, updateSlice, onNavigate, personal }) {
         </section>
 
         <aside className="tasks">
-          <h3>This week's tasks</h3>
-          <WeeklyTaskPanel db={db} updateSlice={updateSlice} weekStart={weekStartForDay} compact />
-          <button className="ucc-btn ghost" style={{ marginTop: 8 }} onClick={() => onNavigate("weeklyTasks")}><ListChecks size={14} /> Set weekly tasks</button>
+          <WeeklyTasksBox key={weekStartForDay} db={db} updateSlice={updateSlice} weekStart={weekStartForDay} />
         </aside>
 
         <aside className="side">
@@ -3360,8 +3358,31 @@ function TodayTab({ db, updateSlice, onNavigate, personal }) {
   );
 }
 
-// Shared between TodayTab's "This week's tasks" panel and WeeklyTasksTab,
-// where tasks are set. Deliberately reads/writes only db.weeklyPlanner —
+// Weekly planning lives here on Today, not on a page of its own (Sarvesh's
+// choice). Opens on the selected day's week; the arrows plan other weeks.
+function WeeklyTasksBox({ db, updateSlice, weekStart }) {
+  const [weekOf, setWeekOf] = useState(weekStart);
+  const thisWeek = weekStartISO(todayISO());
+  const title = weekOf === thisWeek ? "This week's tasks"
+    : weekOf === addDaysISO(thisWeek, 7) ? "Next week's tasks"
+    : weekOf === addDaysISO(thisWeek, -7) ? "Last week's tasks" : "Weekly tasks";
+  const short = iso => new Date(`${iso}T00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return (
+    <>
+      <div className="ucc-flex between">
+        <h3>{title}</h3>
+        <div className="ucc-flex" style={{ gap: 2, flexShrink: 0 }}>
+          <IconBtn icon={ChevronLeft} onClick={() => setWeekOf(w => addDaysISO(w, -7))} title="Previous week" />
+          <IconBtn icon={ChevronRightIcon} onClick={() => setWeekOf(w => addDaysISO(w, 7))} title="Next week" />
+        </div>
+      </div>
+      <p className="ucc-tiny" style={{ marginBottom: 8 }}>{short(weekOf)} – {short(addDaysISO(weekOf, 6))}</p>
+      <WeeklyTaskPanel key={weekOf} db={db} updateSlice={updateSlice} weekStart={weekOf} allowAdd compact />
+    </>
+  );
+}
+
+// The task list itself. Deliberately reads/writes only db.weeklyPlanner —
 // no reference to computeConsistencyStreak, streakTone, or
 // STREAK_TONE_COLORS anywhere in this component, per the "explicitly
 // independent of streak logic" requirement.
@@ -3407,7 +3428,7 @@ function WeeklyTaskPanel({ db, updateSlice, weekStart, allowAdd = false, compact
     <div>
       {allowAdd && (
         <div className="ucc-flex" style={{ gap: 6, marginBottom: 10 }}>
-          <input className="ucc-input" placeholder="Add a task for this week…" value={newTask}
+          <input className="ucc-input" placeholder="Add a weekly task…" aria-label="New weekly task" value={newTask}
             onChange={e => setNewTask(e.target.value)}
             onKeyDown={e => { if (e.key === "Enter") addTask(); }} style={{ flex: 1 }} />
           <button className="ucc-btn primary" onClick={addTask}><Plus size={14} /> Add</button>
@@ -5640,31 +5661,6 @@ function SearchTab({ db }) {
 }
 
 /* ============================================================
-   WEEKLY TASKS — its own page beside Today, for all three sections. Weekly
-   Review (UPSC) only reports the counts.
-   ============================================================ */
-function WeeklyTasksTab({ db, updateSlice }) {
-  const thisWeek = weekStartISO(todayISO());
-  const [weekOf, setWeekOf] = useState(thisWeek);
-  return (
-    <div className="ucc-card">
-      <div className="ucc-flex between wrap" style={{ marginBottom: 10 }}>
-        <h3 style={{ margin: 0 }}>{fmtDateLong(weekOf)} – {fmtDateLong(addDaysISO(weekOf, 6))}</h3>
-        <div className="ucc-flex">
-          {weekOf !== thisWeek && <button className="ucc-btn ghost" onClick={() => setWeekOf(thisWeek)}>This week</button>}
-          <IconBtn icon={ChevronLeft} onClick={() => setWeekOf(w => addDaysISO(w, -7))} title="Previous week" />
-          <IconBtn icon={ChevronRightIcon} onClick={() => setWeekOf(w => addDaysISO(w, 7))} title="Next week" />
-        </div>
-      </div>
-      <p className="ucc-tiny" style={{ marginBottom: 12 }}>
-        These tasks show on Today all week. Any left over count as not completed once the week ends.
-      </p>
-      <WeeklyTaskPanel key={weekOf} db={db} updateSlice={updateSlice} weekStart={weekOf} allowAdd />
-    </div>
-  );
-}
-
-/* ============================================================
    WEEKLY REVIEW
    ============================================================ */
 function WeeklyReviewTab({ db, updateSlice }) {
@@ -6473,7 +6469,6 @@ function ImportExportTab({ db, updateSlice, personal }) {
 // unchanged from before sections existed.
 const TABS = [
   { id: "today", section: "today", label: "Today", icon: Home },
-  { id: "weeklyTasks", section: "today", label: "Weekly Tasks", icon: ListChecks },
   { id: "diary", section: "personal", label: "Diary", icon: NotebookPen },
   { id: "bookJournal", section: "personal", label: "Book Journal", icon: BookOpen },
   { id: "health", section: "personal", label: "Health", icon: Activity },
@@ -6536,12 +6531,10 @@ function Dashboard({ session }) {
     setLastTab(prev => ({ ...prev, [TABS.find(t => t.id === id).section]: id }));
     window.scrollTo(0, 0);
   }
-  // Today always opens the Today page itself, not Weekly Tasks.
-  const openSection = id => go((id !== "today" && lastTab[id]) || tabsIn(id)[0].id);
+  const openSection = id => go(lastTab[id] || tabsIn(id)[0].id);
 
   let body = null;
   if (tab === "today") body = <TodayTab db={db} updateSlice={updateSlice} onNavigate={go} personal={personal} />;
-  else if (tab === "weeklyTasks") body = <WeeklyTasksTab db={db} updateSlice={updateSlice} />;
   else if (tab === "diary") body = <DiaryTab personal={personal} dateISO={diaryDate} setDateISO={setDiaryDate} addDays={addDaysISO} formatDate={fmtDateLong} today={todayISO()} />;
   else if (tab === "bookJournal") body = <BookJournalTab db={db} updateSlice={updateSlice} />;
   else if (tab === "health") body = <HealthTab db={db} updateSlice={updateSlice} />;
@@ -6581,13 +6574,14 @@ function Dashboard({ session }) {
         <nav className="ucc-nav" aria-label="Main">
           <div className="ucc-nav-brand"><BrandMark /><h1>{APP_NAME}</h1></div>
           <ul className="ucc-nav-list">
-            {tabsIn("today").map(t => <li key={t.id}>{navButton(t)}</li>)}
-            {SECTIONS.filter(s => s.id !== "app" && s.id !== "today").map(s => (
+            {SECTIONS.filter(s => s.id !== "app").map(s => (
               <li key={s.id}>
-                <button className={section === s.id ? "open" : ""} aria-expanded={section === s.id} onClick={() => section !== s.id && openSection(s.id)}>
-                  <s.icon size={17} /> {s.label}
-                </button>
-                {section === s.id && <ul>{tabsIn(s.id).map(t => <li key={t.id}>{navButton(t)}</li>)}</ul>}
+                {s.id === "today" ? navButton(TABS[0]) : (
+                  <button className={section === s.id ? "open" : ""} aria-expanded={section === s.id} onClick={() => section !== s.id && openSection(s.id)}>
+                    <s.icon size={17} /> {s.label}
+                  </button>
+                )}
+                {s.id !== "today" && section === s.id && <ul>{tabsIn(s.id).map(t => <li key={t.id}>{navButton(t)}</li>)}</ul>}
               </li>
             ))}
           </ul>
