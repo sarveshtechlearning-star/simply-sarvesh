@@ -1,8 +1,12 @@
-# UPSC 2027 Command Center
+# Triveni
 
-A personal UPSC 2027 preparation planner and tracker — daily planner, class
+A personal productivity app with three sections, Personal (diary), Work (AI
+learning) and UPSC, plus a shared Today page, Import/Export and Settings.
+Formerly "UPSC 2027 Command Center"; the repository keeps that name.
+
+The UPSC section is a UPSC 2027 preparation tracker: dashboard, class
 tracker, reading tracker, syllabus, single pagers, NCERT, standard books,
-Tamil literature, current affairs, GS answer writing, AI learning, topic
+Tamil literature, current affairs, GS answer writing, topic
 master, search, and weekly review. Data is stored in Supabase (Postgres) and
 scoped to your account, so it syncs across every device you sign into.
 

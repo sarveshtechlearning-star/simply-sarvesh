@@ -3,13 +3,15 @@ import * as XLSX from "xlsx";
 import { supabase } from "./supabaseClient.js";
 import { AREAS, fromTemplate, toTemplate } from "./routine.js";
 import { DailyMinimum, DayHero, DiaryTab, MorningIntention, usePersonalDays, WeekKept } from "./personal.jsx";
+import { APP_NAME, APP_TAGLINE, BrandMark, SectionHeader } from "./shell.jsx";
 import {
   Home, BookOpen, Layers, FileText, Library, BookMarked, Languages,
   Newspaper, PenTool, Brain, Search as SearchIcon, BarChart3,
   Settings as SettingsIcon, Upload, Download, ChevronUp, ChevronDown,
   Plus, Trash2, History, Check, AlertTriangle, Clock, ChevronLeft,
   ChevronRight as ChevronRightIcon, X, LogOut, LayoutDashboard, Copy, Pencil, Lock, Flame, Target,
-  CalendarPlus, SkipForward, ListChecks, ExternalLink, Frown, NotebookPen
+  CalendarPlus, SkipForward, ListChecks, ExternalLink, Frown, NotebookPen,
+  Heart, Briefcase, GraduationCap, MoreHorizontal
 } from "lucide-react";
 
 /* ============================================================
@@ -17,58 +19,75 @@ import {
    ============================================================ */
 const CSS = `
   :root{
-    --paper:#F6F7F5; --surface:#FFFFFF; --ink:#171B1F; --ink-muted:#5B6470;
-    --line:#E3E6E7; --line-strong:#CBD1D3; --navy:#29344A; --navy-soft:#3B4A68;
-    --amber:#B7791F; --amber-soft:#F2E4C8;
+    --paper:#f7f4fb; --surface:#FFFFFF; --ink:#271c47; --ink-muted:#625879;
+    --line:#e8e2f0; --line-strong:#cfc6dd; --navy:#271c47; --navy-soft:#5a4a86;
+    --amber:#8a5300; --amber-soft:#fbeccf;
     --green:#2F7A4B; --green-soft:#E1F0E6;
     --red:#B4402A; --red-soft:#F6E1DC;
-    --grey:#8B939B; --grey-soft:#ECEDEE;
-    --blue:#2F5FA8; --blue-soft:#DEE7F5;
+    --grey:#756c88; --grey-soft:#f3eff8;
+    --blue:#2558b8; --blue-soft:#e2eafb;
     --gold:#9C7A17; --gold-soft:#F5EBC7;
     --study:#29344A; --office:#7A6A52; --travel:#A08A68; --ai:#B7791F; --break:#D8DBDC;
     --sec-s1:#3E7C74; --sec-s2:#29344A; --sec-s3:#7C5295; --sec-s4:#B0562F;
     --sec-s5:#9C4F6E; --sec-s6:#3B6B94; --sec-s7:#6E7A3A; --sec-custom:#5B6470;
+    /* One colour per section, plus the two ends of its header band. */
+    --accent:#c93a22; --band-a:#33214f; --band-b:#6d3268;
   }
+  .ucc-personal{--accent:#a62f68; --band-a:#4a1f4d; --band-b:#b0487a;}
+  .ucc-work{--accent:#2558b8; --band-a:#1c2c5e; --band-b:#3f6fc4;}
+  .ucc-upsc{--accent:#8a5300; --band-a:#4b2a1c; --band-b:#ad6a1c;}
   *{box-sizing:border-box;}
   .ucc-root{
-    font-family:'Inter',system-ui,-apple-system,sans-serif; color:var(--ink);
-    background:var(--paper); min-height:100vh; font-size:14px; line-height:1.45;
+    font-family:'Outfit',system-ui,-apple-system,sans-serif; color:var(--ink);
+    background:var(--paper); min-height:100vh; font-size:15px; line-height:1.45;
   }
-  .ucc-mono{font-family:'IBM Plex Mono',ui-monospace,monospace; font-variant-numeric:tabular-nums;}
-  .ucc-display{font-family:'Space Grotesk',system-ui,sans-serif;}
+  .ucc-mono{font-variant-numeric:tabular-nums;}
   .ucc-shell{display:flex; min-height:100vh;}
   .ucc-nav{
-    width:224px; background:var(--navy); color:#EDEFF3; flex-shrink:0;
-    display:flex; flex-direction:column; padding:20px 0;
+    width:224px; background:var(--navy); color:#fff; flex-shrink:0;
+    display:flex; flex-direction:column; position:sticky; top:0; height:100vh;
   }
-  .ucc-nav-brand{padding:0 20px 18px 20px; border-bottom:1px solid rgba(255,255,255,0.12); margin-bottom:10px;}
-  .ucc-nav-brand h1{font-size:15px; font-weight:600; margin:0 0 2px 0; letter-spacing:0.02em;}
-  .ucc-nav-brand span{font-size:11px; color:#AEB6C4;}
-  .ucc-nav-list{list-style:none; margin:0; padding:0 8px; overflow-y:auto; flex:1;}
-  .ucc-nav-item{
-    display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:6px;
-    cursor:pointer; font-size:13px; color:#C7CCD6; margin-bottom:2px; user-select:none;
+  .ucc-nav-brand{display:flex; align-items:center; gap:11px; padding:22px 20px 20px;}
+  .ucc-nav-brand h1{font-size:23px; font-weight:600; margin:0; line-height:1;}
+  .ucc-nav-list{list-style:none; margin:0; padding:0 12px 12px; overflow-y:auto; flex:1;}
+  .ucc-nav-list ul{list-style:none; margin:2px 0 10px 20px; padding:0 0 0 10px; border-left:2px solid rgba(255,255,255,.18);}
+  .ucc-nav button{
+    display:flex; align-items:center; gap:11px; width:100%; min-height:42px; padding:0 13px; border:0; border-radius:13px;
+    background:none; color:#d6cde8; font:inherit; font-size:15.5px; text-align:left; cursor:pointer; margin-bottom:3px;
   }
-  .ucc-nav-item:hover{background:rgba(255,255,255,0.06); color:#fff;}
-  .ucc-nav-item.active{background:rgba(255,255,255,0.14); color:#fff; font-weight:600;}
-  .ucc-nav-item svg{flex-shrink:0;}
+  .ucc-nav ul ul button{min-height:33px; font-size:14px; gap:9px; padding:0 10px; border-radius:10px; margin-bottom:1px;}
+  .ucc-nav button:hover{background:rgba(255,255,255,.08); color:#fff;}
+  .ucc-nav button.open{color:#fff; font-weight:600;}
+  .ucc-nav button.active{background:#fff; color:var(--accent); font-weight:600;}
+  .ucc-nav button:focus-visible{outline:2px solid #fff; outline-offset:-2px;}
+  .ucc-nav svg{flex-shrink:0;}
+  .ucc-nav-foot{padding:10px 12px 14px; border-top:1px solid rgba(255,255,255,.14);}
+  .ucc-nav-foot .ucc-tiny{color:#b9aed0; padding:6px 13px; word-break:break-all;}
   .ucc-main{flex:1; min-width:0; display:flex; flex-direction:column;}
-  .ucc-topbar{
-    display:flex; align-items:center; justify-content:space-between; padding:14px 26px;
-    border-bottom:1px solid var(--line); background:var(--surface); position:sticky; top:0; z-index:5;
-    flex-wrap:wrap; row-gap:8px;
+  .ucc-topbar{display:flex; align-items:center; justify-content:space-between; padding:14px 26px 0;}
+  .ucc-topbar h2{margin:0; font-size:19px; font-weight:600;}
+  .ucc-band{
+    position:relative; overflow:hidden; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+    gap:10px 20px; padding:22px 26px 26px; color:#fff; background:linear-gradient(100deg,var(--band-a) 35%,var(--band-b));
   }
-  .ucc-topbar h2{margin:0; font-size:17px; font-weight:700;}
-  .ucc-topbar .sub{font-size:12px; color:var(--ink-muted); margin-top:2px;}
+  .ucc-band > svg{position:absolute; inset:0; width:100%; height:100%; fill:var(--band-a);}
+  .ucc-band .text, .ucc-band .side{position:relative;}
+  .ucc-band h2{margin:0; font-size:clamp(25px,3.4vw,34px); line-height:1.1; font-weight:600;}
+  .ucc-band p{margin:0 0 3px; font-size:15px;}
+  .ucc-band .side{display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; font-size:14.5px;}
+  .ucc-band .ucc-countdown.navy{background:#fff; color:var(--navy);}
+  .ucc-saveerror{
+    position:fixed; left:50%; top:14px; transform:translateX(-50%); z-index:60; width:max-content; max-width:calc(100vw - 28px);
+    background:var(--red); color:#fff; border-radius:14px; padding:11px 16px; font-size:14px;
+  }
   /* Prelims 2027 countdown — deliberately bold/pill-shaped so it reads as a
-     standing deadline reminder rather than blending into the muted topbar
-     text. Sits top-right on every screen (see ucc-topbar markup), not just
-     Today's Planner. Pulses only once the exam is inside 30 days out, so it
+     standing deadline reminder. Sits in the header band of every UPSC page
+     (see SectionHeader in the shell). Pulses only once the exam is inside 30 days out, so it
      gets more urgent-looking as the date approaches instead of nagging for
      the whole year. */
   .ucc-countdown{
-    display:inline-flex; align-items:center; gap:9px; padding:11px 22px; border-radius:28px;
-    font-size:17px; font-weight:800; white-space:nowrap; letter-spacing:0.01em; flex-shrink:0;
+    display:inline-flex; align-items:center; gap:8px; padding:9px 17px; border-radius:28px;
+    font-size:16px; font-weight:600; white-space:nowrap; letter-spacing:0.01em; flex-shrink:0;
   }
   .ucc-countdown.navy{background:var(--navy); color:#fff;}
   .ucc-countdown.amber{background:var(--amber); color:#fff;}
@@ -118,8 +137,8 @@ const CSS = `
   @keyframes ucc-drawer-slide-in{ from{ transform:translateX(100%); } to{ transform:translateX(0); } }
   .ucc-quickadd-field{ margin-bottom:10px; }
   .ucc-quickadd-field label{ display:block; margin-bottom:3px; }
-  .ucc-card{background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:16px 18px; margin-bottom:16px;}
-  .ucc-card h3{margin:0 0 10px 0; font-size:13px; text-transform:uppercase; letter-spacing:0.04em; color:var(--ink-muted); font-weight:700;}
+  .ucc-card{background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:18px;}
+  .ucc-card h3{margin:0 0 12px 0; font-size:18px; color:var(--ink); font-weight:600;}
   .ucc-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px;}
   .ucc-badge{
     display:inline-flex; align-items:center; padding:2px 9px; border-radius:20px; font-size:11.5px;
@@ -152,13 +171,13 @@ const CSS = `
   select.ucc-status.red{background-color:var(--red-soft); color:var(--red);}
   select.ucc-status.grey{background-color:var(--grey-soft); color:var(--grey);}
   select.ucc-status.blue{background-color:var(--blue-soft); color:var(--blue);}
-  table.ucc-table{border-collapse:collapse; width:100%; font-size:12.8px;}
+  table.ucc-table{border-collapse:collapse; width:100%; font-size:13.5px;}
   table.ucc-table th{
-    text-align:left; font-size:10.5px; text-transform:uppercase; letter-spacing:0.03em;
-    color:var(--ink-muted); border-bottom:1px solid var(--line-strong); padding:6px 8px; white-space:nowrap;
+    text-align:left; font-size:13px; font-weight:600;
+    color:var(--ink-muted); border-bottom:1px solid var(--line-strong); padding:8px; white-space:nowrap;
   }
-  table.ucc-table td{border-bottom:1px solid var(--line); padding:5px 8px; vertical-align:top;}
-  table.ucc-table tr:hover td{background:#FAFAF8;}
+  table.ucc-table td{border-bottom:1px solid var(--line); padding:8px; vertical-align:top;}
+  table.ucc-table tr:hover td{background:#faf8fd;}
   /* Locked (Completed) rows: keep the green fill static — the row stays
      "done" whether or not the mouse is over it — rather than letting the
      generic row-hover grey (above) flash over it and read as
@@ -166,14 +185,14 @@ const CSS = `
      than the plain tr:hover rule, so this wins on hover too. */
   table.ucc-table tr.ucc-row-locked td, table.ucc-table tr.ucc-row-locked:hover td{background:var(--green-soft);}
   .ucc-input, .ucc-select, .ucc-textarea{
-    border:1px solid var(--line-strong); border-radius:5px; padding:5px 7px; font-size:12.8px;
+    border:1px solid var(--line-strong); border-radius:9px; padding:6px 9px; font-size:13.5px;
     font-family:inherit; width:100%; background:#fff; color:var(--ink);
   }
   .ucc-input:focus, .ucc-select:focus, .ucc-textarea:focus{outline:2px solid var(--navy-soft); outline-offset:1px;}
   .ucc-textarea{resize:vertical; min-height:32px;}
   .ucc-btn{
     display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line-strong); background:#fff;
-    color:var(--ink); border-radius:6px; padding:6px 12px; font-size:12.5px; font-weight:600; cursor:pointer;
+    color:var(--ink); border-radius:18px; padding:7px 15px; font-family:inherit; font-size:13.5px; font-weight:500; cursor:pointer;
   }
   .ucc-btn:hover{border-color:var(--navy);}
   .ucc-btn.primary{background:var(--navy); color:#fff; border-color:var(--navy);}
@@ -182,16 +201,16 @@ const CSS = `
   .ucc-btn.ghost:hover{background:var(--grey-soft);}
   .ucc-btn.danger{color:var(--red); border-color:var(--red-soft);}
   .ucc-btn.danger:hover{background:var(--red-soft);}
-  .ucc-btn:focus-visible, .ucc-nav-item:focus-visible, select:focus-visible, input:focus-visible{
+  .ucc-btn:focus-visible, .ucc-tabbar button:focus-visible, .ucc-sections button:focus-visible, select:focus-visible, input:focus-visible{
     outline:2px solid var(--navy-soft); outline-offset:1px;
   }
   .ucc-btn[disabled]{opacity:0.45; cursor:not-allowed;}
   .ucc-empty{
-    border:1px dashed var(--line-strong); border-radius:8px; padding:16px; text-align:center;
-    color:var(--ink-muted); font-size:12.5px; background:#FBFBFA;
+    border-radius:14px; padding:20px; text-align:center;
+    color:var(--ink-muted); font-size:14px; background:var(--grey-soft);
   }
   .ucc-pill-row{display:flex; gap:6px; flex-wrap:wrap;}
-  .ucc-tiny{font-size:11px; color:var(--ink-muted);}
+  .ucc-tiny{font-size:12.5px; color:var(--ink-muted);}
   .ucc-hr{border:none; border-top:1px solid var(--line); margin:12px 0;}
   .ucc-flex{display:flex; align-items:center; gap:8px;}
   .ucc-flex.between{justify-content:space-between;}
@@ -206,15 +225,11 @@ const CSS = `
     display:flex; gap:8px; align-items:center; background:var(--red-soft); color:var(--red);
     border-radius:6px; padding:8px 12px; font-size:12.5px; font-weight:600; margin:8px 0;
   }
-  /* Today + Diary: the calmer look (sunrise header, plum ink, soft pills).
-     Scoped by re-pointing the tokens inside .ucc-calm, so every tracker tab
-     keeps the original look. */
+  /* Today + Diary: the same palette as the rest of the app on plain white,
+     with larger text and controls than the dense trackers. */
   .ucc-calm{
-    --ink:#271c47; --ink-muted:#625879; --line:#e2dcec; --line-strong:#cfc6dd; --navy:#271c47; --navy-soft:#5a4a86;
-    --grey-soft:#f3eff8; --hot:#c93a22; --blue:#2558b8; --amber:#8a5300;
-    color:var(--ink); background:#fff; font-family:'Outfit',system-ui,sans-serif; font-size:16px;
+    --hot:#c93a22; background:#fff; font-size:16px;
   }
-  .ucc-calm .ucc-display, .ucc-calm .ucc-mono{font-family:inherit;}
   .ucc-calm .ucc-tiny{font-size:14px;}
   .ucc-calm h3{margin:0 0 10px; font-size:21px; font-weight:600; color:var(--ink); text-transform:none; letter-spacing:0;}
   .ucc-calm .ucc-btn{min-height:42px; padding:0 17px; border:0; border-radius:21px; background:var(--grey-soft); font-family:inherit; font-size:15px; font-weight:500;}
@@ -280,29 +295,41 @@ const CSS = `
     .ucc-calm .ucc-btn{min-height:44px;}
   }
   @media (prefers-reduced-motion:reduce){.ucc-hero .sun{transition:none;}}
-  .ucc-tabbar{display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:14px; flex-wrap:wrap;}
+  .ucc-tabbar{display:flex; gap:6px; margin-bottom:16px; flex-wrap:wrap;}
   .ucc-tabbar button{
-    background:none; border:none; padding:8px 12px; font-size:12.8px; font-weight:600; color:var(--ink-muted);
-    cursor:pointer; border-bottom:2px solid transparent;
+    background:var(--grey-soft); border:0; border-radius:18px; min-height:36px; padding:0 16px; font:inherit; font-size:14px; color:var(--ink);
+    cursor:pointer;
   }
-  .ucc-tabbar button.active{color:var(--navy); border-bottom-color:var(--navy);}
+  .ucc-tabbar button.active{background:var(--accent); color:#fff; font-weight:600;}
   .ucc-statgrid{display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px;}
-  .ucc-stat{border:1px solid var(--line); border-radius:8px; padding:10px 12px; background:#fff;}
-  .ucc-stat .n{font-family:'Space Grotesk',sans-serif; font-size:22px; font-weight:700; color:var(--navy);}
-  .ucc-stat .l{font-size:11px; color:var(--ink-muted); margin-top:1px;}
-  .ucc-histrow{background:#FAFAF9; font-size:11.5px; color:var(--ink-muted);}
+  .ucc-stat{border:1px solid var(--line); border-radius:14px; padding:13px 15px; background:var(--surface);}
+  .ucc-stat .n{font-size:26px; font-weight:600; color:var(--accent);}
+  .ucc-stat .l{font-size:13px; color:var(--ink-muted); margin-top:1px;}
+  .ucc-histrow{background:#faf8fd; font-size:12.5px; color:var(--ink-muted);}
   .ucc-histrow td{padding:6px 8px 10px 8px;}
-  .ucc-mobile-tabs{display:none;}
+  .ucc-subtabs, .ucc-sections{display:none;}
   @media (max-width: 880px){
     .ucc-nav{display:none;}
-    .ucc-mobile-tabs{
-      display:flex; overflow-x:auto; gap:4px; background:var(--navy); padding:8px 10px; position:sticky; top:0; z-index:6;
+    .ucc-subtabs{
+      display:flex; overflow-x:auto; gap:6px; background:var(--surface); border-bottom:1px solid var(--line);
+      padding:9px 12px; position:sticky; top:0; z-index:6;
     }
-    .ucc-mobile-tabs button{
-      flex-shrink:0; background:rgba(255,255,255,0.08); color:#fff; border:none; border-radius:6px;
-      padding:7px 11px; font-size:12px; font-weight:600; cursor:pointer;
+    .ucc-subtabs button{
+      flex-shrink:0; min-height:40px; padding:0 15px; border:0; border-radius:20px; background:var(--grey-soft); color:var(--ink);
+      font:inherit; font-size:14px; cursor:pointer;
     }
-    .ucc-mobile-tabs button.active{background:#fff; color:var(--navy);}
+    .ucc-subtabs button.active{background:var(--accent); color:#fff; font-weight:600;}
+    .ucc-sections{
+      display:grid; grid-template-columns:repeat(5,1fr); position:fixed; left:0; right:0; bottom:0; z-index:15;
+      background:var(--navy); padding:6px 4px calc(6px + env(safe-area-inset-bottom));
+    }
+    .ucc-sections button{
+      display:grid; justify-items:center; align-content:center; gap:3px; min-height:50px; border:0; border-radius:14px; background:none;
+      color:#d6cde8; font:inherit; font-size:12.5px; cursor:pointer;
+    }
+    .ucc-sections button.active{background:#fff; color:var(--accent); font-weight:600;}
+    .ucc-main{padding-bottom:calc(66px + env(safe-area-inset-bottom));}
+    .ucc-band{padding:16px 16px 20px;} .ucc-topbar{padding:12px 16px 0;}
     .ucc-content{padding:16px;}
     table.ucc-table{display:block; overflow-x:auto; white-space:nowrap;}
   }
@@ -315,11 +342,16 @@ const CSS = `
   .ucc-status-btn.green{background:var(--green-soft); color:var(--green); border-color:var(--green);}
   .ucc-status-btn.amber{background:var(--amber-soft); color:var(--amber); border-color:var(--amber);}
   .ucc-status-btn.red{background:var(--red-soft); color:var(--red); border-color:var(--red);}
+  .ucc-auth{display:flex; align-items:center; justify-content:center; padding:20px; background:linear-gradient(#3d2a78,#c5517b 62%,#ffa26b);}
+  .ucc-auth form{width:360px; max-width:100%; padding:28px; border:0; margin:0;}
+  .ucc-auth .brand{display:flex; align-items:center; gap:11px; margin-bottom:8px;} .ucc-auth h1{margin:0; font-size:28px; font-weight:600;}
+  .ucc-auth .brand span{display:grid; place-items:center; width:46px; height:46px; border-radius:14px; background:var(--navy);}
   /* Weekly report PDF export — print only the .ucc-print-area subtree. */
   @media print{
     body *{visibility:hidden;}
     .ucc-print-area, .ucc-print-area *{visibility:visible;}
     .ucc-print-area{position:absolute; left:0; top:0; width:100%; padding:0 16px;}
+    .ucc-nav{position:static; height:auto;}
     .ucc-no-print, .ucc-no-print *{visibility:hidden !important; display:none !important;}
   }
 `;
@@ -525,7 +557,7 @@ function fmtDateLong(iso) {
   const dt = new Date(y, m - 1, d);
   return dt.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short", year: "numeric" });
 }
-// UPSC Prelims 2027 target date, used by the topbar countdown widget.
+// UPSC Prelims 2027 target date, used by the UPSC header countdown.
 const PRELIMS_2027_DATE = "2027-05-23";
 function daysUntilISO(iso) {
   const [y, m, d] = iso.split("-").map(Number);
@@ -1719,8 +1751,8 @@ function LiveClock() {
   );
 }
 
-// Fixed countdown to UPSC Prelims 2027 (23 May 2027), shown in the app-wide
-// topbar on every screen (not scoped to Today's Planner). Recomputes once a
+// Fixed countdown to UPSC Prelims 2027 (23 May 2027), shown in the header of
+// every page in the UPSC section. Recomputes once a
 // minute — cheap, and precise enough since the display only needs whole
 // days — so it rolls over at midnight without a page refresh. Tone escalates
 // navy -> amber -> pulsing red as the date approaches, so it visually
@@ -4697,7 +4729,7 @@ function AnswerWritingTab({ db, updateSlice }) {
 function AiLearningTab({ db, updateSlice }) {
   return (
     <div className="ucc-card">
-      <h3>AI learning (personal, outside UPSC syllabus)</h3>
+      <h3>AI learning</h3>
       <GenericTracker
         records={db.aiLearning} setRecords={u => updateSlice("aiLearning", u)}
         columns={[
@@ -6122,46 +6154,70 @@ function ImportExportTab({ db, updateSlice, personal }) {
 /* ============================================================
    APP SHELL
    ============================================================ */
+// `section` decides where a page sits in the navigation. Page ids are
+// unchanged from before sections existed.
 const TABS = [
-  { id: "today", label: "Today", icon: Home },
-  { id: "diary", label: "Diary", icon: NotebookPen },
-  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { id: "classes", label: "Classes", icon: Layers },
-  { id: "reading", label: "Topic Completion", icon: BookOpen },
-  { id: "syllabus", label: "Syllabus", icon: Library },
-  { id: "singlePager", label: "Single Pager", icon: FileText },
-  { id: "ncert", label: "NCERT", icon: BookMarked },
-  { id: "standardBooks", label: "Standard Books", icon: BookMarked },
-  { id: "tamil", label: "Tamil Literature", icon: Languages },
-  { id: "currentAffairs", label: "Current Affairs", icon: Newspaper },
-  { id: "answerWriting", label: "GS Answer Writing", icon: PenTool },
-  { id: "aiLearning", label: "AI Learning", icon: Brain },
-  { id: "topics", label: "Topic Master", icon: SearchIcon },
-  { id: "search", label: "Search", icon: SearchIcon },
-  { id: "weekly", label: "Weekly Review", icon: BarChart3 },
-  { id: "importExport", label: "Import / Export", icon: Upload },
-  { id: "settings", label: "Settings", icon: SettingsIcon },
+  { id: "today", section: "today", label: "Today", icon: Home },
+  { id: "diary", section: "personal", label: "Diary", icon: NotebookPen },
+  { id: "aiLearning", section: "work", label: "AI Learning", icon: Brain },
+  { id: "dashboard", section: "upsc", label: "Dashboard", icon: LayoutDashboard },
+  { id: "classes", section: "upsc", label: "Classes", icon: Layers },
+  { id: "reading", section: "upsc", label: "Topic Completion", icon: BookOpen },
+  { id: "syllabus", section: "upsc", label: "Syllabus", icon: Library },
+  { id: "singlePager", section: "upsc", label: "Single Pager", icon: FileText },
+  { id: "ncert", section: "upsc", label: "NCERT", icon: BookMarked },
+  { id: "standardBooks", section: "upsc", label: "Standard Books", icon: BookMarked },
+  { id: "tamil", section: "upsc", label: "Tamil Literature", icon: Languages },
+  { id: "currentAffairs", section: "upsc", label: "Current Affairs", icon: Newspaper },
+  { id: "answerWriting", section: "upsc", label: "GS Answer Writing", icon: PenTool },
+  { id: "topics", section: "upsc", label: "Topic Master", icon: Target },
+  { id: "search", section: "upsc", label: "Search", icon: SearchIcon },
+  { id: "weekly", section: "upsc", label: "Weekly Review", icon: BarChart3 },
+  { id: "importExport", section: "app", label: "Import / Export", icon: Upload },
+  { id: "settings", section: "app", label: "Settings", icon: SettingsIcon },
 ];
+const SECTIONS = [
+  { id: "today", label: "Today", icon: Home },
+  { id: "personal", label: AREAS.personal, icon: Heart },
+  { id: "work", label: AREAS.work, icon: Briefcase },
+  { id: "upsc", label: AREAS.upsc, icon: GraduationCap },
+  { id: "app", label: "More", icon: MoreHorizontal }, // phone bar only; the sidebar lists its pages at the bottom
+];
+const tabsIn = section => TABS.filter(t => t.section === section);
 
 function Dashboard({ session }) {
   const { db, loaded, updateSlice, saveError } = useDB(session.user.id);
   const [tab, setTab] = useState("today");
+  const [lastTab, setLastTab] = useState({}); // { [section]: page last open there }
   const personal = usePersonalDays(session.user.id);
   const [diaryDate, setDiaryDate] = useState(todayISO());
+  const subtabsRef = useRef(null);
+  // On a phone the open page's button may be off-screen in the scrolling row.
+  useEffect(() => {
+    const el = subtabsRef.current?.querySelector(".active");
+    if (el) subtabsRef.current.scrollLeft = el.offsetLeft - 12;
+  }, [tab]);
 
   if (!loaded || !db) {
     return (
       <div className="ucc-root">
         <style>{CSS}</style>
-        <div style={{ padding: 60, textAlign: "center", color: "var(--ink-muted)" }}>Loading your preparation data…</div>
+        <div style={{ padding: 60, textAlign: "center", color: "var(--ink-muted)" }}>Loading your day…</div>
       </div>
     );
   }
 
   const activeTabDef = TABS.find(t => t.id === tab);
+  const section = activeTabDef.section;
+  function go(id) {
+    setTab(id);
+    setLastTab(prev => ({ ...prev, [TABS.find(t => t.id === id).section]: id }));
+    window.scrollTo(0, 0);
+  }
+  const openSection = id => go(lastTab[id] || tabsIn(id)[0].id);
 
   let body = null;
-  if (tab === "today") body = <TodayTab db={db} updateSlice={updateSlice} onNavigate={setTab} personal={personal} />;
+  if (tab === "today") body = <TodayTab db={db} updateSlice={updateSlice} onNavigate={go} personal={personal} />;
   else if (tab === "diary") body = <DiaryTab personal={personal} dateISO={diaryDate} setDateISO={setDiaryDate} addDays={addDaysISO} formatDate={fmtDateLong} today={todayISO()} />;
   else if (tab === "dashboard") body = <DashboardTab db={db} />;
   else if (tab === "classes") body = <ClassesTab db={db} updateSlice={updateSlice} />;
@@ -6174,60 +6230,73 @@ function Dashboard({ session }) {
   else if (tab === "currentAffairs") body = <CurrentAffairsTab db={db} updateSlice={updateSlice} />;
   else if (tab === "answerWriting") body = <AnswerWritingTab db={db} updateSlice={updateSlice} />;
   else if (tab === "aiLearning") body = <AiLearningTab db={db} updateSlice={updateSlice} />;
-  else if (tab === "topics") body = <TopicMasterTab db={db} onNavigate={setTab} />;
+  else if (tab === "topics") body = <TopicMasterTab db={db} onNavigate={go} />;
   else if (tab === "search") body = <SearchTab db={db} />;
   else if (tab === "weekly") body = <WeeklyReviewTab db={db} updateSlice={updateSlice} />;
   else if (tab === "importExport") body = <ImportExportTab db={db} updateSlice={updateSlice} personal={personal} />;
   else if (tab === "settings") body = <SettingsTab db={db} updateSlice={updateSlice} />;
 
+  const navButton = t => (
+    <button className={tab === t.id ? "active" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => go(t.id)}>
+      <t.icon size={16} /> {t.label}
+    </button>
+  );
+  const clock = <span className="ucc-mono ucc-flex"><span>{fmtDateLong(todayISO())}</span><LiveClock /></span>;
+
   return (
-    <div className="ucc-root">
+    <div className={`ucc-root ucc-${section}`}>
       <style>{CSS}</style>
-      <div className="ucc-mobile-tabs">
-        {TABS.map(t => (
-          <button key={t.id} className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)}>{t.label}</button>
-        ))}
-      </div>
+      {saveError && <div className="ucc-saveerror ucc-no-print" role="alert"><AlertTriangle size={14} /> {saveError}</div>}
       <div className="ucc-shell">
-        <nav className="ucc-nav">
-          <div className="ucc-nav-brand">
-            <h1 className="ucc-display">UPSC 2027 Command Center</h1>
-            <span>Personal preparation tracker</span>
-          </div>
+        <nav className="ucc-nav" aria-label="Main">
+          <div className="ucc-nav-brand"><BrandMark /><h1>{APP_NAME}</h1></div>
           <ul className="ucc-nav-list">
-            {TABS.map(t => (
-              <li key={t.id} className={`ucc-nav-item ${tab === t.id ? "active" : ""}`} onClick={() => setTab(t.id)} tabIndex={0}
-                onKeyDown={e => { if (e.key === "Enter") setTab(t.id); }}>
-                <t.icon size={15} /> {t.label}
+            {SECTIONS.filter(s => s.id !== "app").map(s => (
+              <li key={s.id}>
+                {s.id === "today" ? navButton(TABS[0]) : (
+                  <button className={section === s.id ? "open" : ""} aria-expanded={section === s.id} onClick={() => section !== s.id && openSection(s.id)}>
+                    <s.icon size={17} /> {s.label}
+                  </button>
+                )}
+                {s.id !== "today" && section === s.id && <ul>{tabsIn(s.id).map(t => <li key={t.id}>{navButton(t)}</li>)}</ul>}
               </li>
             ))}
           </ul>
-          <div style={{ padding: "10px 16px", borderTop: "1px solid rgba(255,255,255,0.12)" }}>
-            <div className="ucc-tiny" style={{ color: "#AEB6C4", marginBottom: 6, wordBreak: "break-all" }}>{session.user.email}</div>
-            <button className="ucc-btn ghost" style={{ color: "#EDEFF3", width: "100%", justifyContent: "flex-start" }}
-              onClick={async () => { await personal.flush(); if (!personal.isDirty()) supabase.auth.signOut(); }}>
-              <LogOut size={14} /> Sign out
+          <div className="ucc-nav-foot">
+            {tabsIn("app").map(t => <React.Fragment key={t.id}>{navButton(t)}</React.Fragment>)}
+            <button onClick={async () => { await personal.flush(); if (!personal.isDirty()) supabase.auth.signOut(); }}>
+              <LogOut size={16} /> Sign out
             </button>
+            <div className="ucc-tiny">{session.user.email}</div>
           </div>
         </nav>
         <div className={`ucc-main${tab === "today" || tab === "diary" ? " ucc-calm" : ""}`}>
-          <div className="ucc-topbar">
-            <div>
-              <h2 className="ucc-display">{activeTabDef ? activeTabDef.label : ""}</h2>
-              <div className="sub ucc-mono ucc-flex" style={{ gap: 8 }}>
-                <span>{fmtDateLong(todayISO())}</span>
-                <span>•</span>
-                <LiveClock />
-              </div>
-            </div>
-            <div className="ucc-flex" style={{ gap: 10, alignItems: "center" }}>
-              <PrelimsCountdown />
-              {saveError && <div className="ucc-tiny" style={{ color: "var(--red)" }}><AlertTriangle size={12} /> {saveError}</div>}
-            </div>
-          </div>
+          {tab === "today" ? (
+            <div className="ucc-topbar"><h2>Today</h2><LiveClock /></div>
+          ) : (
+            <SectionHeader section={AREAS[section]} title={activeTabDef.label}>
+              {clock}
+              {section === "upsc" && <PrelimsCountdown />}
+            </SectionHeader>
+          )}
+          {tabsIn(section).length > 1 && (
+            <nav className="ucc-subtabs" ref={subtabsRef} aria-label="Pages in this section">
+              {tabsIn(section).map(t => (
+                <button key={t.id} className={tab === t.id ? "active" : ""} aria-current={tab === t.id ? "page" : undefined}
+                  onClick={() => go(t.id)}>{t.label}</button>
+              ))}
+            </nav>
+          )}
           <div className={`ucc-content${tab === "classes" ? " ucc-content-wide" : ""}`}>{body}</div>
         </div>
       </div>
+      <nav className="ucc-sections" aria-label="Sections">
+        {SECTIONS.map(s => (
+          <button key={s.id} className={section === s.id ? "active" : ""} aria-current={section === s.id ? "true" : undefined} onClick={() => openSection(s.id)}>
+            <s.icon size={20} /> {s.label}
+          </button>
+        ))}
+      </nav>
     </div>
   );
 }
@@ -6263,11 +6332,11 @@ function AuthScreen() {
   }
 
   return (
-    <div className="ucc-root" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh" }}>
+    <div className="ucc-root ucc-auth">
       <style>{CSS}</style>
-      <form className="ucc-card" style={{ width: 340 }} onSubmit={submit}>
-        <h1 className="ucc-display" style={{ fontSize: 17, margin: "0 0 4px 0" }}>UPSC 2027 Command Center</h1>
-        <p className="ucc-tiny" style={{ marginBottom: 14 }}>Sign in to sync your preparation data across devices.</p>
+      <form className="ucc-card" onSubmit={submit}>
+        <div className="brand"><span><BrandMark size={30} /></span><h1>{APP_NAME}</h1></div>
+        <p className="ucc-tiny" style={{ marginBottom: 14 }}>{APP_TAGLINE}. Sign in to sync across your devices.</p>
         <label className="ucc-tiny">Email</label>
         <input className="ucc-input" type="email" required value={email} onChange={e => setEmail(e.target.value)} style={{ marginBottom: 8, marginTop: 2 }} />
         <label className="ucc-tiny">Password</label>

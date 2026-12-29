@@ -1,4 +1,4 @@
-# CLAUDE.md — AI Engineering Guidelines for UPSC 2027 Command Center
+# CLAUDE.md — AI Engineering Guidelines for Triveni (formerly UPSC 2027 Command Center)
 
 This file tells Claude (and any other coding agent) how to safely work on
 this repository. It applies whether you are Claude Code, Claude in a chat
@@ -87,11 +87,26 @@ summary will do.
   and `DIARY_OWNER_ID` (a Supabase user id) in Vercel, never with a `VITE_`
   prefix. Sign-ups are open, so keep the owner check: without it anyone could
   spend the AI credit. `npm run dev` does not serve `/api`.
-- **Calm look for Today and Diary (Dec 29, 2026)**: `.ucc-calm` on `ucc-main`
-  re-points the colour tokens for those two tabs only; trackers keep the
-  original look. `DayHero`'s sun rises with ticked tasks. `PlanBlock` is one
-  line with its fields behind an expand button, "Add a task" is always
-  visible until Finalize, and `DayArc` sits in a closed `<details>`.
+- **Name and sections (Dec 29, 2026, at Sarvesh's request)**: the app is
+  called Triveni (`APP_NAME` in `src/shell.jsx`, and the title in
+  `index.html`). Each `TABS` entry has a `section`: `personal` (Diary),
+  `work` (AI Learning), `upsc` (every other tracker, Dashboard, Search, Weekly
+  Review), or none of the three: `today`, and `app` for Import/Export and
+  Settings. A new page only needs a `TABS` entry and its `body` line. Desktop
+  shows a sidebar with the open section expanded; phones show a bottom bar of
+  sections plus a scrolling row of pages. Change pages through `go()`, which
+  remembers the last page per section. Page ids and storage keys did not
+  change. **Google Drive folder names keep the old app name on purpose**:
+  `findOrCreateDriveFolder` finds folders by name, so renaming them would
+  start new, empty ones.
+- **One look everywhere (Dec 29, 2026)**: the plum palette and Outfit font
+  are now the `:root` defaults. The class `ucc-<section>` on the root sets
+  `--accent` and the `SectionHeader` band colours, so use `--accent`, not a
+  fixed colour, for anything section-tinted. `.ucc-calm` only gives Today and
+  Diary a white page with larger text and controls. `DayHero`'s sun rises
+  with ticked tasks. `PlanBlock` is one line with its fields behind an expand
+  button, "Add a task" is always visible until Finalize, and `DayArc` sits in
+  a closed `<details>`. Save errors are a fixed banner (`.ucc-saveerror`).
 - **This repo is public: never commit Sarvesh's personal timetable, plans or
   diary text**, including in tests, docs, commit messages and PRs.
 - **`updateSlice` (in `useDB`) serializes its Supabase writes per storage
@@ -563,13 +578,13 @@ summary will do.
   Forward gaps are never touched (a manually-set later time stays).
   `nextTaskDefaultTime` also now uses `start + duration + break` rather
   than `computePlanTimes`' `end`, which is zeroed for a skipped task.
-- **`LiveClock`** (top bar, next to today's date) is a self-contained
+- **`LiveClock`** (page header, next to today's date) is a self-contained
   ticking clock — its own `setInterval`/`useState`, cleaned up on
   unmount — not wired to any tracker data. If another live-updating time
   display is ever needed, reuse this component rather than adding a
   second interval.
-- **`PrelimsCountdown`** (top bar, right side, every screen — it lives in
-  the app-shell `ucc-topbar` markup, not inside any per-tab `body`) shows
+- **`PrelimsCountdown`** (page header, UPSC section only since Dec 29, 2026
+  — it lives in the app shell, not inside any per-tab `body`) shows
   days remaining to `PRELIMS_2027_DATE` (`"2027-05-23"`, hardcoded near
   the other date utilities — update this constant, not the component, if
   the exam date is ever officially notified differently). Recomputes on a
@@ -1504,3 +1519,7 @@ _Dec 29, 2026: Sarvesh asked on a Tuesday to add the personal planner and
 diary to this app instead of building a separate one. Built on a branch and
 left unmerged, with the Sunday-only rule above flagged, so that when it goes
 live is Sarvesh's decision._
+
+_Dec 29, 2026: the Triveni rename, the Personal/Work/UPSC sections and the
+app-wide restyle were also asked for on that Tuesday. Same handling: built on
+a branch, left unmerged, go-live timing is Sarvesh's decision._
