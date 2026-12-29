@@ -10,7 +10,7 @@ test("months cross the year and rupees use Indian commas", () => {
 });
 test("an empty finance section is all zeros, with no invented cover", () => {
   const s = financeSummary(empty, "2026-12-29");
-  assert.deepEqual([s.spent, s.net, s.monthsCovered, s.wedding.nextDue], [0, 0, null, null]);
+  assert.deepEqual([s.spent, s.savings, s.monthsCovered, s.wedding.nextDue], [0, 0, null, null]);
 });
 test("the dashboard adds up every tab", () => {
   const s = financeSummary({
@@ -30,7 +30,7 @@ test("the dashboard adds up every tab", () => {
   assert.deepEqual([s.spent, s.byCategory[0], s.byCategory[1]], [1500, { label: "Rent", value: 1000 }, { label: "Food", value: 500 }]);
   assert.deepEqual([s.wedding.estimated, s.wedding.paid, s.wedding.left, s.wedding.nextDue.item], [6500, 2600, 4000, "Photos"]);
   assert.deepEqual([s.loans.outstanding, s.loans.emi, s.loans.count], [3100, 500, 2]);
-  assert.deepEqual([s.savings, s.emergency, s.net], [4000, 3000, 3900]);
+  assert.deepEqual([s.savings, s.emergency], [4000, 3000]);
   assert.deepEqual(s.goals, { count: 1, saved: 3000, target: 8000 });
   // A usual month is the finished months (900, 1100), not half of December.
   assert.deepEqual([s.need, s.monthsCovered, s.emergencyTarget], [1500, 2, 6000]);

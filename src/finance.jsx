@@ -61,7 +61,6 @@ function FinanceDashboard({ db, today, open }) {
         <Stat value={rupees(s.savings)} label="Savings" />
         <Stat value={rupees(s.emergency)} label="Emergency fund" />
         <Stat value={rupees(s.loans.outstanding)} label={`Still owed on ${s.loans.count} open loan${s.loans.count === 1 ? "" : "s"}`} />
-        <Stat value={rupees(s.net)} label="Savings and emergency fund, minus loans" />
       </Stats>
       <div className="ucc-moneycols">
         <div className="ucc-card">
