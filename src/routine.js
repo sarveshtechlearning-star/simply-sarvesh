@@ -26,6 +26,11 @@ export const toTemplate = blocks => blocks
 // Tasks that start before the day's own wake time are left out.
 export const fromTemplate = (rows, wakeTime) => (rows || []).filter(r => !r.time || r.time >= wakeTime);
 
+// A day counts toward the week once one thing is finished: the 15 minutes of
+// reading, or any task ticked off in that day's plan.
+export const dayCounts = (personalDay, plan) =>
+  !!personalDay?.kept || (plan?.blocks || []).some(b => b.done && !b.skipped);
+
 export const hasDiary = d => DIARY_FIELDS.some(([k]) => (d?.[k] || "").trim());
 
 // Adds text read from a photo below whatever is already in each box, so

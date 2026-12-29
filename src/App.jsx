@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import * as XLSX from "xlsx";
 import { supabase } from "./supabaseClient.js";
-import { AREAS, DIARY_FIELDS, fromTemplate, toTemplate } from "./routine.js";
+import { AREAS, dayCounts, DIARY_FIELDS, fromTemplate, toTemplate } from "./routine.js";
 import { DailyMinimum, DayHero, DiaryTab, MorningIntention, usePersonalDays, WeekKept } from "./personal.jsx";
 import { APP_NAME, APP_TAGLINE, BrandMark, SectionHeader } from "./shell.jsx";
 import {
@@ -3161,7 +3161,7 @@ function TodayTab({ db, updateSlice, onNavigate, personal }) {
   const isToday = dateISO === todayISO();
   return (
     <div>
-      <DayHero dateISO={dateISO} isToday={isToday} kept={!!personal.days?.[dateISO]?.kept} hard={hardDay} done={doneCount} total={active.length}
+      <DayHero dateISO={dateISO} isToday={isToday} kept={!!personal.days?.[dateISO]?.kept} counts={dayCounts(personal.days?.[dateISO], plan)} hard={hardDay} done={doneCount} total={active.length}
         onPrev={() => setDateISO(d => addDaysISO(d, -1))} onNext={() => setDateISO(d => addDaysISO(d, 1))} />
 
       <div className="ucc-flex wrap ucc-calm-nav">
@@ -3269,7 +3269,7 @@ function TodayTab({ db, updateSlice, onNavigate, personal }) {
         </aside>
 
         <aside className="side">
-          <WeekKept personal={personal} dateISO={dateISO} onSelectDate={setDateISO} />
+          <WeekKept personal={personal} plans={db.dailyPlans} dateISO={dateISO} onSelectDate={setDateISO} />
           <MorningIntention personal={personal} dateISO={dateISO} onOpenDiary={() => onNavigate("diary")} />
           <h3>Study streak</h3>
           <div className="ucc-calm-streak">
