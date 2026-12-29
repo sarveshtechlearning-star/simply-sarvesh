@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { averageOf, dayCounts, fromTemplate, toTemplate, weekDates } from "../src/routine.js";
+import { addToDiary, averageOf, dayCounts, fromTemplate, toTemplate, weekDates } from "../src/routine.js";
 import { createSaver } from "../src/saver.js";
 
 test("weeks start on Monday and cross the year", () => {
@@ -41,4 +41,8 @@ test("a failed save is kept and can be retried", async () => {
   ok = true;
   await s.flushAll();
   assert.deepEqual([status, stored, s.isDirty()], ["saved", "text", false]);
+});
+
+test("text added to a journal day goes below what was typed, and empty boxes are left alone", () => {
+  assert.deepEqual(addToDiary({ well: "Typed", next: "Keep" }, { well: " More ", way: "New", next: "" }), { well: "Typed\nMore", way: "New" });
 });

@@ -75,7 +75,7 @@ summary will do.
   writes are kept for retry). `change()` ignores edits until loading has
   succeeded, because saving over an unread day would erase it — keep that.
   No AI feature reads the saved diary; don't add one without asking Sarvesh.
-  The one AI step reads only photos they upload (next bullet). It is
+  It is
   in the JSON export, but not in the Excel export, Weekly Review's email
   text, Search, or either `DangerZone` reset. The daily minimum is separate
   from the study streak and missed-days widgets.
@@ -92,17 +92,18 @@ summary will do.
   logged. `change()` refuses diary text while locked. A day that cannot be
   opened stays sealed, never overwritten. The JSON export leaves diary text
   out while locked. A server-side feature can't read the diary by design.
-- **Diary photos (`api/read-diary.js`, a Vercel Function; Dec 29, 2026, at
-  Sarvesh's request)**: the Diary tab sends up to 4 shrunken photos, Claude
-  copies the handwriting into the four `DIARY_FIELDS`, and `addToDiary`
-  appends the text below anything already typed (with Undo). Photos and text
-  are never stored or logged by the function. It needs `ANTHROPIC_API_KEY`
-  and `DIARY_OWNER_ID` (a Supabase user id) in Vercel, never with a `VITE_`
-  prefix. Sign-ups are open, so keep the owner check: without it anyone could
-  spend the AI credit. `npm run dev` does not serve `/api`.
+- **Diary text is hidden on screen until tapped (Dec 29, 2026, at Sarvesh's
+  request)**, on web and phone: use `DiaryBox`/`PastEntry` (`src/personal.jsx`)
+  for any diary text, never a plain textarea. Hidden text is not in the page.
+- **"Diary" is shown as "Journal" (Dec 30, 2026, at Sarvesh's request)**: every
+  label says Journal. Names inside the code and data stay `diary` (page id,
+  `diaryLock` row, `DIARY_FIELDS`); renaming the saved ones would lose entries.
+  Not the same as a plan task's own `journal` note, or Book Journal.
+- **Reading handwritten photos with AI was removed the same day at his
+  request**, with its function, SDK and settings. Don't bring it back unasked.
 - **Name and sections (Dec 29, 2026, at Sarvesh's request)**: the app is
   called Simply Sarvesh (`APP_NAME` in `src/appName.js`, and the title in
-  `index.html`). Each `TABS` entry has a `section`: `personal` (Diary,
+  `index.html`). Each `TABS` entry has a `section`: `personal` (Journal,
   Book Journal, Health, Habits, Finance),
   `work` (Office Tasks, Tech Roadmap, Tech Learning), `upsc` (every other tracker, Dashboard, Search, Weekly
   Review), or none of the three: `today`, and `app` for Import/Export and
@@ -188,6 +189,31 @@ summary will do.
   interest from its own day, and future-dated ones count only as a plan.
   `GenericTracker` gained `hideReorder` (rows shown
   are a filtered set) and columns gained `inputWidth`.
+- **Phone check-in at `/m/` (Dec 29, 2026, at Sarvesh's request)**: a second
+  page of the same Vite build (`m/index.html`, `src/phone/`), installed from
+  Chrome as a home screen app. Same Supabase account and data, no tables of its
+  own. The goal is 5 minutes in the morning and 5 in the evening, with the web
+  app opened weekly to review. So every step can be passed with Next, and
+  topics, PDFs and tables stay in the web app; don't add them here. Morning:
+  wake, plan, diary. Evening: tasks, habits, study, body and mind, money, diary.
+  - `entries.js` (pure, tested) holds everything the phone can save, as plain
+    data that is safe to apply twice. Unsent entries wait in `localStorage`
+    until saved; diary text never does. If a tracker's columns change in
+    `App.jsx`, update its `STUDY` row there too.
+  - Before 4 am the evening check-in belongs to the day before; habits are then
+    locked, because only today can be ticked.
+  - Rows added from the phone are never "Completed", as that needs a PDF.
+  - `src/plan.js` and `src/options.js` hold rules and choices both apps use.
+- **Saving between devices (`src/kvSync.js`, Dec 29, 2026)**: `useDB` and the
+  phone both save through it. Each save names the `updated_at` it was based on;
+  if another device saved since, the newer value is fetched and the unsaved
+  changes are applied again on top. Therefore an `updateSlice` updater can run
+  more than once and **must work from the value it is given, never from `db`**.
+  Pages refresh when you return to them. Never write `kv_store` around it. If
+  loading fails, the app shows Try again: it used to fall back to
+  empty defaults, and the next edit would have saved those over real data.
+  This replaces the `pendingRef`/`flushingRef` queue described below; its
+  one-save-per-key ordering is kept, and failed saves are now retried.
 - **This repo is public: never commit Sarvesh's personal timetable, plans or
   diary text**, including in tests, docs, commit messages and PRs.
 - **`updateSlice` (in `useDB`) serializes its Supabase writes per storage
@@ -1339,7 +1365,7 @@ present in `App.jsx` before inventing new ones.
 
 The repository has **no linter or CI/CD configuration**. `npm test` (Node's
 built-in runner, no dependency) covers only `src/routine.js`, `src/finance.js`, `src/habits.js`, `src/appName.js`,
-`src/saver.js`, `src/diaryLock.js` and `api/read-diary.js` (with the AI call faked); `App.jsx` has no tests. Validate changes with `npm test` and
+`src/saver.js`, `src/diaryLock.js`, `src/kvSync.js` and `src/phone/entries.js`; `App.jsx` has no tests. Validate changes with `npm test` and
 `npm run build` at minimum, plus manual/logical review of the affected feature. Do not claim
 a change was "tested" if it wasn't. If a test/lint setup is added later,
 this section must be updated to reflect it, and agents should use it.
