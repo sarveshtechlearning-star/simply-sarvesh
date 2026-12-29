@@ -105,7 +105,7 @@ summary will do.
   `index.html`). Each `TABS` entry has a `section`: `personal` (Diary,
   Book Journal, Health, Habits, Finance),
   `work` (Office Tasks, Tech Roadmap, Tech Learning), `upsc` (every other tracker, Dashboard, Search, Weekly
-  Review), or none of the three: `today`, and `app` for Import/Export and
+  Review), or none of the three: `today` (Today and Weekly Tasks), and `app` for Import/Export and
   Settings. A new page only needs a `TABS` entry and its `body` line. Desktop
   shows a sidebar with the open section expanded; phones show a bottom bar of
   sections plus a scrolling row of pages. Change pages through `go()`, which
@@ -114,6 +114,10 @@ summary will do.
   the previous name to `OLD_APP_NAMES` (`src/appName.js`), and the title in
   `index.html`. Existing Drive folders are found under old names and renamed
   once, by saved id, at the next upload (`renameOldDriveFolders`).
+- **Weekly Tasks is its own page (Dec 29, 2026, at Sarvesh's request)**:
+  `WeeklyTasksTab`, beside Today and outside the three sections, is where each
+  week's tasks are set. The planner card is gone from Weekly Review, which
+  still reports the counts. Same `db.weeklyPlanner` data, so nothing moved.
 - **Logo (Dec 29, 2026, at Sarvesh's request; he does not want an "S")**: a
   briefcase with a heart on an open book, for Work, Personal and UPSC. Drawn
   in `BrandMark` (`src/shell.jsx`), `public/logo.svg` (browser tab) and
@@ -414,8 +418,8 @@ summary will do.
     now stacks beneath the streak/missed-days widgets in the single
     column beside "Today's plan" — see the streak widget note above for
     that column's Sep 13 history) and
-    `WeeklyReviewTab`'s "Weekly task planner" card (tasks are set
-    here, against the same `weekOf` cursor as the journal above it).
+    `WeeklyTasksTab` (tasks are set here; until Dec 29, 2026 this was a
+    card inside `WeeklyReviewTab`).
     Per-week Completed/Not Completed(`incomplete`)/Skipped counts are
     pushed into `WeeklyReviewTab`'s existing `statsRows` array, so they
     show up in both the on-screen stat grid and the printed/emailed
