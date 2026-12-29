@@ -72,6 +72,8 @@ section > .bigtick{padding:8px 16px; margin-bottom:12px; border-radius:18px; bac
 .bigtick span{font-size:14px; color:var(--muted);} .bigtick b{display:block; font-size:17px; font-weight:600; color:var(--ink);}
 section > .bigtick span{color:#5f4a1c;}
 
+.ucc-hidden{display:block; width:100%; min-height:54px; margin-top:6px; padding:10px 14px; border:1px dashed #cfc6dd; border-radius:14px; background:var(--soft); color:var(--muted); font-weight:400; text-align:left;}
+
 /* The diary lock form, shared with the web app. */
 .ucc-tiny{font-size:14px; font-weight:400; color:var(--muted);}
 .ucc-lock .tick{display:flex; width:auto; height:auto; gap:12px; font-weight:400;} .ucc-lock .tick input{width:22px; height:22px; flex:none; margin:0;}

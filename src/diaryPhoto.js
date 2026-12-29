@@ -1,4 +1,5 @@
 import { supabase } from "./supabaseClient.js";
+import { sealForServer } from "./photoSeal.js";
 
 export const MAX_PHOTOS = 4;
 const MAX_SIDE = 2000;
@@ -29,17 +30,23 @@ export async function readDiaryPhotos(files) {
   const photos = [];
   for (const f of files) photos.push(await shrink(f));
   const { data } = await supabase.auth.getSession();
-  let res;
+  let res, sealed;
   try {
-    res = await fetch("/api/read-diary", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token}` },
-      body: JSON.stringify({ photos }),
-    });
+    const key = await fetch("/api/read-diary", { cache: "no-store" });
+    if (key.ok) {
+      sealed = await sealForServer({ photos }, new Uint8Array(await key.arrayBuffer()));
+      res = await fetch("/api/read-diary", {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream", Authorization: `Bearer ${data.session?.access_token}` },
+        body: sealed.body,
+      });
+    } else res = key;
   } catch {
     throw new Error("Could not reach the server. Your diary has not changed. Please try again.");
   }
-  const body = await res.json().catch(() => null);
+  const body = res.ok
+    ? await res.arrayBuffer().then(b => sealed.openReply(new Uint8Array(b))).catch(() => null)
+    : await res.json().catch(() => null);
   if (!res.ok || !body?.boxes) throw new Error(body?.error || "The photo could not be read. Your diary has not changed. Please try again.");
   return body;
 }

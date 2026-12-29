@@ -251,6 +251,42 @@ function LockForm({ personal, mode, onDone }) {
   );
 }
 
+// Diary text stays off the screen until it is tapped, and hides again when you
+// leave the box or the page. Hidden text is not on the page at all, not blurred.
+function useReveal() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const hide = () => { if (document.visibilityState === "hidden") setOpen(false); };
+    document.addEventListener("visibilitychange", hide);
+    return () => document.removeEventListener("visibilitychange", hide);
+  }, []);
+  return [open, setOpen];
+}
+
+export function DiaryBox({ label, value, rows, onChange }) {
+  const [open, setOpen] = useReveal();
+  return (
+    <label className="ucc-diary-field">{label}
+      {value && !open ? (
+        <button type="button" className="ucc-hidden" onClick={() => setOpen(true)}><span aria-hidden="true">••••••••••••</span> Tap to read or write</button>
+      ) : (
+        <textarea className="ucc-textarea" rows={rows} autoFocus={open} value={value || ""} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onChange={e => onChange(e.target.value)} />
+      )}
+    </label>
+  );
+}
+
+function PastEntry({ day }) {
+  const [open, setOpen] = useReveal();
+  return (
+    <>
+      <button type="button" className="ucc-hidden" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide" : <><span aria-hidden="true">••••••••••••</span> Tap to read</>}</button>
+      {open && DIARY_FIELDS.map(([k, label]) => (day[k] || "").trim() &&
+        <p key={k}><span className="ucc-tiny">{label}</span><br />{day[k]}</p>)}
+    </>
+  );
+}
+
 export function DiaryGate({ personal }) {
   return personal.lock ? (
     <>
@@ -351,9 +387,7 @@ export function MorningIntention({ personal, dateISO, onOpenDiary }) {
   return (
     <>
       <h3>Morning intention</h3>
-      <label className="ucc-diary-field">What would make today feel good?
-        <textarea className="ucc-textarea" rows={3} value={personal.days[dateISO]?.intention || ""} onChange={e => personal.change(dateISO, { intention: e.target.value })} />
-      </label>
+      <DiaryBox key={dateISO} label="What would make today feel good?" rows={3} value={personal.days[dateISO]?.intention} onChange={intention => personal.change(dateISO, { intention })} />
       <SaveState personal={personal} />
     </>
   );
@@ -426,11 +460,9 @@ export function DiaryTab({ personal, dateISO, setDateISO, addDays, formatDate, t
         {day.sealed && <p role="alert">This entry could not be opened with your passphrase. It is still saved and has not been changed.</p>}
         {!day.sealed && <DiaryPhoto key={dateISO} personal={personal} dateISO={dateISO} />}
         {!day.sealed && DIARY_FIELDS.map(([k, label]) => (
-          <label key={k} className="ucc-diary-field">{label}
-            <textarea className="ucc-textarea" rows={3} value={day[k] || ""} onChange={e => personal.change(dateISO, { [k]: e.target.value })} />
-          </label>
+          <DiaryBox key={`${dateISO}${k}`} label={label} rows={3} value={day[k]} onChange={v => personal.change(dateISO, { [k]: v })} />
         ))}
-        <p className="ucc-tiny">Saves as you type, scrambled with your passphrase. It locks after 10 minutes without use, and whenever this page is reloaded. AI sees only the photos you upload, not your saved diary. Photos are not kept in this app.</p>
+        <p className="ucc-tiny">Saves as you type, scrambled with your passphrase. It locks after 10 minutes without use, and whenever this page is reloaded. AI sees only the photos you upload, not your saved diary. Photos are encrypted on this device before they are sent, and are not kept in this app.</p>
         <div className="ucc-flex wrap">
           <button className="ucc-btn" onClick={async () => { setNote(await personal.lockNow() ? "" : "Not locked yet, because your last words are not saved. Please try again."); }}><Lock size={16} /> Lock now</button>
           <button className="ucc-btn ghost" aria-expanded={changing === "hint"} onClick={() => { setChanging(changing === "hint" ? "" : "hint"); setNote(""); }}>{personal.lock.hint ? "Change hint" : "Add a hint"}</button>
@@ -445,8 +477,7 @@ export function DiaryTab({ personal, dateISO, setDateISO, addDays, formatDate, t
         {others.slice(0, 60).map(d => (
           <article key={d}>
             <button className="ucc-btn ghost" onClick={() => setDateISO(d)}>{formatDate(d)}</button>
-            {DIARY_FIELDS.map(([k, label]) => (personal.days[d][k] || "").trim() &&
-              <p key={k}><span className="ucc-tiny">{label}</span><br />{personal.days[d][k]}</p>)}
+            <PastEntry day={personal.days[d]} />
           </article>
         ))}
         {others.length > 60 && <p className="ucc-tiny">Showing the latest 60. Search to find older ones.</p>}

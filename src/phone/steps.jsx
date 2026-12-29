@@ -4,7 +4,7 @@ import { AREAS, DIARY_FIELDS, fromTemplate, weekDates } from "../routine.js";
 import { DAY_TYPES, initDayPlan, nextTaskDefaultTime } from "../plan.js";
 import { ENERGY_LEVELS, GS_PAPER_SHORT_TO_LONG, MENTAL_ACTIVITIES, MOODS, SKIP_REASONS } from "../options.js";
 import { EXPENSE_CATEGORIES, num, rupees } from "../finance.js";
-import { DiaryGate } from "../personal.jsx";
+import { DiaryBox, DiaryGate } from "../personal.jsx";
 import { goalOf, streakOf } from "../habits.js";
 import { dayFor, nextClassNumber, STUDY, studyRow, subjectOptions } from "./entries.js";
 
@@ -290,7 +290,7 @@ export function DiaryStep({ personal, day, mode }) {
   return (
     <section>
       {DIARY_FIELDS.filter(([k]) => (k === "intention") === (mode === "morning")).map(([k, label]) => (
-        <label key={k}>{label}<textarea rows={mode === "morning" ? 4 : 2} value={row[k] || ""} onChange={e => personal.change(day, { [k]: e.target.value })} /></label>
+        <DiaryBox key={k} label={label} rows={mode === "morning" ? 4 : 2} value={row[k]} onChange={v => personal.change(day, { [k]: v })} />
       ))}
     </section>
   );

@@ -291,6 +291,7 @@ const CSS = `
   .ucc-diary{display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:40px; align-items:start;}
   .ucc-diary-field{display:block; font-weight:500; margin-bottom:16px;}
   .ucc-diary-field textarea{margin-top:6px; font-weight:400;}
+  .ucc-hidden{display:block; width:100%; min-height:48px; margin-top:6px; padding:10px 14px; border:1px dashed var(--line-strong); border-radius:12px; background:var(--grey-soft); color:var(--ink-muted); font:inherit; font-weight:400; text-align:left; cursor:pointer;}
   .ucc-diary article{border-top:1px solid var(--line); margin-top:12px; padding-top:6px;}
   .ucc-diary article p{margin:4px 0 8px; white-space:pre-wrap; overflow-wrap:anywhere;}
   .ucc-lock{max-width:460px;} .ucc-lock .ucc-input{width:100%; margin-top:6px;}

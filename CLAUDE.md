@@ -92,11 +92,17 @@ summary will do.
   logged. `change()` refuses diary text while locked. A day that cannot be
   opened stays sealed, never overwritten. The JSON export leaves diary text
   out while locked. A server-side feature can't read the diary by design.
+- **Diary text is hidden on screen until tapped (Dec 29, 2026, at Sarvesh's
+  request)**, on web and phone: use `DiaryBox`/`PastEntry` (`src/personal.jsx`)
+  for any diary text, never a plain textarea. Hidden text is not in the page.
 - **Diary photos (`api/read-diary.js`, a Vercel Function; Dec 29, 2026, at
   Sarvesh's request)**: the Diary tab sends up to 4 shrunken photos, Claude
   copies the handwriting into the four `DIARY_FIELDS`, and `addToDiary`
   appends the text below anything already typed (with Undo). Photos and text
-  are never stored or logged by the function. It needs `ANTHROPIC_API_KEY`
+  are never stored or logged by the function. Both directions are encrypted
+  between the device and the function (`src/photoSeal.js`, ECDH + AES-GCM, key
+  derived from `ANTHROPIC_API_KEY`), and an unencrypted request is refused. The
+  AI provider still sees the page; don't call it end-to-end past that. It needs `ANTHROPIC_API_KEY`
   and `DIARY_OWNER_ID` (a Supabase user id) in Vercel, never with a `VITE_`
   prefix. Sign-ups are open, so keep the owner check: without it anyone could
   spend the AI credit. `npm run dev` does not serve `/api`.
@@ -1364,7 +1370,7 @@ present in `App.jsx` before inventing new ones.
 
 The repository has **no linter or CI/CD configuration**. `npm test` (Node's
 built-in runner, no dependency) covers only `src/routine.js`, `src/finance.js`, `src/habits.js`, `src/appName.js`,
-`src/saver.js`, `src/diaryLock.js`, `src/kvSync.js`, `src/phone/entries.js` and `api/read-diary.js` (with the AI call faked); `App.jsx` has no tests. Validate changes with `npm test` and
+`src/saver.js`, `src/diaryLock.js`, `src/kvSync.js`, `src/phone/entries.js`, `src/photoSeal.js` and `api/read-diary.js` (with the AI call faked); `App.jsx` has no tests. Validate changes with `npm test` and
 `npm run build` at minimum, plus manual/logical review of the affected feature. Do not claim
 a change was "tested" if it wasn't. If a test/lint setup is added later,
 this section must be updated to reflect it, and agents should use it.
