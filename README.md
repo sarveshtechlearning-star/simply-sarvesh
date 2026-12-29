@@ -11,7 +11,8 @@ scoped to your account, so it syncs across every device you sign into.
 1. Go to https://supabase.com, create a free account and a new project.
 2. Open the **SQL Editor** and run the contents of `supabase/schema.sql`
    (creates one table, `kv_store`, with Row Level Security so only you can
-   read or write your own rows).
+   read or write your own rows), then the files in `supabase/migrations/`
+   (adds `planner_days` for the diary and daily minimum).
 3. Open **Project Settings -> API** and copy:
    - **Project URL**
    - **anon public** key
