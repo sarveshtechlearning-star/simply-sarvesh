@@ -315,6 +315,9 @@ const CSS = `
   .ucc-stat{border:1px solid var(--line); border-radius:14px; padding:13px 15px; background:var(--surface);}
   .ucc-stat .n{font-size:26px; font-weight:600; color:var(--accent);}
   .ucc-stat .l{font-size:13px; color:var(--ink-muted); margin-top:1px;}
+  .ucc-tabbar.quiet{gap:18px; border-bottom:1px solid var(--line-strong);}
+  .ucc-tabbar.quiet button, .ucc-tabbar.quiet button.active{background:none; border-radius:0; padding:8px 2px; margin-bottom:-1px; border:0; border-bottom:3px solid transparent; color:var(--ink-muted);}
+  .ucc-tabbar.quiet button.active{color:var(--ink); border-bottom-color:var(--accent);}
   .ucc-moneygrid{grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); margin-bottom:18px;}
   .ucc-moneycols{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr)); gap:0 18px; align-items:start;}
   .ucc-bars{list-style:none; margin:0; padding:0; display:grid; gap:9px;}
@@ -406,6 +409,10 @@ const CA_SOURCES = ["The Hindu", "Indian Express", "PIB", "Other"];
 const AI_STATUS = ["Not Started", "In Progress", "Completed"];
 const BOOK_STATUS = ["To Read", "Reading", "Finished", "Stopped"];
 const ENERGY_LEVELS = ["Low", "Okay", "Good"];
+const MENTAL_ACTIVITIES = ["Meditation", "Breathing exercise", "Journaling", "Time outdoors", "Time with people", "Hobby", "Counselling or therapy", "Rest", "Other"];
+const MOODS = ["Very good", "Good", "Okay", "Low", "Very low"];
+const PHYSICAL_REPORTS = ["Blood test", "Scan or X-ray", "Full check-up", "Eye", "Dental", "Prescription", "Other"];
+const MENTAL_REPORTS = ["Assessment", "Doctor's note", "Session summary", "Prescription", "Other"];
 const TOPPER_STATUS = ["Not Completed", "Completed"];
 const SKIP_REASONS = ["Time shortage", "Office workload", "Fatigue", "Unexpected work", "Other"];
 // Enforced linear-flow chains for GenericTracker's "status" columns
@@ -547,7 +554,7 @@ const SYLLABUS_SEED = [
 const STORAGE_KEYS = [
   "settings", "syllabus", "classes", "reading", "singlePager", "ncert", "standardBooks",
   "tamilReading", "tamilWriting", "currentAffairs", "answerWriting", "topperCopies", "aiLearning",
-  "bookJournal", "healthLog",
+  "bookJournal", "healthLog", "mentalLog", "physicalReports", "mentalReports",
   "expenses", "weddingExpenses", "savings", "loans", "emergencyFund", "financePlan",
   "dailyPlans", "dailyReviews", "weeklyReviews", "weeklyPlanner", "usualDays"
 ];
@@ -566,7 +573,7 @@ function defaultDB() {
     syllabus: SYLLABUS_SEED.map(s => ({ id: uid(), ...s, subtopic: "", microtopic: "", history: [] })),
     classes: [], reading: [], singlePager: [], ncert: [], standardBooks: [],
     tamilReading: [], tamilWriting: [], currentAffairs: [], answerWriting: [], topperCopies: [], aiLearning: [],
-    bookJournal: [], healthLog: [],
+    bookJournal: [], healthLog: [], mentalLog: [], physicalReports: [], mentalReports: [],
     expenses: [], weddingExpenses: [], savings: [], loans: [], emergencyFund: [], financePlan: {},
     dailyPlans: {}, dailyReviews: {}, weeklyReviews: {},
     // { [weekStartISO_Monday]: { tasks: [{ id, text, status }] } } — status is
@@ -989,6 +996,8 @@ const DRIVE_FOLDER_NAMES = {
   ncert: driveName("NCERT"),
   standardBooks: driveName("Standard Books"),
   aiLearning: driveName("Tech Learning Notes"),
+  physicalReports: driveName("Physical Health Reports"),
+  mentalReports: driveName("Mental Health Reports"),
 };
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
@@ -4816,7 +4825,7 @@ function BookJournalTab({ db, updateSlice }) {
   );
 }
 
-function HealthTab({ db, updateSlice }) {
+function PhysicalActivities({ db, updateSlice }) {
   const from = addDaysISO(todayISO(), -6), today = todayISO();
   const week = db.healthLog.filter(r => r.date >= from && r.date <= today);
   const sleep = averageOf(week, "sleep"), screen = averageOf(week, "screenTime");
@@ -4844,6 +4853,91 @@ function HealthTab({ db, updateSlice }) {
           newRecord={() => ({ date: todayISO(), sleep: "", exercise: "", exerciseMinutes: "", screenTime: "", energy: "", notes: "" })}
         />
       </div>
+    </div>
+  );
+}
+
+function MentalActivities({ db, updateSlice }) {
+  const from = addDaysISO(todayISO(), -6), today = todayISO();
+  const week = db.mentalLog.filter(r => r.date >= from && r.date <= today);
+  return (
+    <div>
+      <div className="ucc-statgrid" style={{ marginBottom: 16 }}>
+        <div className="ucc-stat"><div className="n">{new Set(week.filter(r => r.activity).map(r => r.date)).size}</div><div className="l">Days with an activity, last 7 days</div></div>
+        <div className="ucc-stat"><div className="n">{week.reduce((t, r) => t + (Number(r.minutes) || 0), 0)}</div><div className="l">Minutes spent, last 7 days</div></div>
+      </div>
+      <div className="ucc-card">
+        <h3>Mental health activities</h3>
+        <GenericTracker
+          records={db.mentalLog} setRecords={u => updateSlice("mentalLog", u)}
+          columns={[
+            { key: "date", label: "Date", type: "date", width: 120 },
+            { key: "activity", label: "Activity", type: "select", options: MENTAL_ACTIVITIES, width: 190 },
+            { key: "minutes", label: "Minutes", type: "number", width: 90 },
+            { key: "mood", label: "How I felt after", type: "select", options: MOODS, width: 130 },
+            { key: "notes", label: "Notes", type: "textarea", width: 300 },
+          ]}
+          newRecord={() => ({ date: todayISO(), activity: "", minutes: "", mood: "", notes: "" })}
+        />
+      </div>
+    </div>
+  );
+}
+
+// Physical and mental reports are separate trackers with separate Drive
+// folders; `dataKey` is both the storage key and the folder key.
+function HealthReports({ db, updateSlice, dataKey, title, kinds, filePrefix }) {
+  const records = db[dataKey];
+  const next = records.map(r => r.nextDate).filter(d => d && d >= todayISO()).sort()[0];
+  return (
+    <div>
+      <div className="ucc-statgrid" style={{ marginBottom: 16 }}>
+        <div className="ucc-stat"><div className="n">{records.length}</div><div className="l">Reports saved</div></div>
+        <div className="ucc-stat"><div className="n">{next ? new Date(`${next}T00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—"}</div><div className="l">Next visit or test</div></div>
+      </div>
+      <div className="ucc-card">
+        <h3>{title}</h3>
+        <p className="ucc-tiny">Report files must be PDFs. They are saved in your own Google Drive.</p>
+        <GenericTracker
+          records={records} setRecords={u => updateSlice(dataKey, u)}
+          columns={[
+            { key: "date", label: "Report date", type: "date", width: 120 },
+            { key: "reportName", label: "Report", width: 190 },
+            { key: "kind", label: "Type", type: "select", options: kinds, width: 150 },
+            { key: "doneAt", label: "Doctor or lab", width: 160 },
+            { key: "findings", label: "What it says", type: "textarea", width: 260 },
+            { key: "nextDate", label: "Next visit or test", type: "date", width: 130 },
+            {
+              key: "driveFile", label: "Report PDF", width: 170, type: "custom",
+              render: (rec, onChange, onPatch, locked) => (
+                <DriveFilesCell files={getRowFiles(rec)} db={db} updateSlice={updateSlice} onChange={onChange} folderKey={dataKey} locked={locked}
+                  namePrefix={nextFileNamePrefix(records, rec, r => normKey(r.reportName), [[filePrefix, rec.reportName], [filePrefix]])} />
+              ),
+            },
+          ]}
+          newRecord={() => ({ date: todayISO(), reportName: "", kind: "", doneAt: "", findings: "", nextDate: "", driveFile: null })}
+        />
+      </div>
+    </div>
+  );
+}
+
+function HealthTab({ db, updateSlice }) {
+  const [area, setArea] = useState("physical");
+  const [part, setPart] = useState("activities");
+  const tabs = (items, value, set) => items.map(([id, label]) => (
+    <button key={id} className={value === id ? "active" : ""} aria-pressed={value === id} onClick={() => set(id)}>{label}</button>
+  ));
+  const shared = { db, updateSlice }, physical = area === "physical";
+  return (
+    <div>
+      <div className="ucc-tabbar">{tabs([["physical", "Physical health"], ["mental", "Mental health"]], area, setArea)}</div>
+      <div className="ucc-tabbar quiet">{tabs([["activities", "Activities"], ["reports", "Reports"]], part, setPart)}</div>
+      {part === "reports"
+        ? (physical
+          ? <HealthReports key="physical" {...shared} dataKey="physicalReports" title="Physical health reports" kinds={PHYSICAL_REPORTS} filePrefix="HealthReport" />
+          : <HealthReports key="mental" {...shared} dataKey="mentalReports" title="Mental health reports" kinds={MENTAL_REPORTS} filePrefix="MentalHealthReport" />)
+        : physical ? <PhysicalActivities {...shared} /> : <MentalActivities {...shared} />}
     </div>
   );
 }
@@ -5823,7 +5917,7 @@ function SettingsTab({ db, updateSlice }) {
 const CLEARABLE_DATA_KEYS = {
   syllabus: [], classes: [], reading: [], singlePager: [], ncert: [], standardBooks: [],
   tamilReading: [], tamilWriting: [], currentAffairs: [], answerWriting: [], topperCopies: [], aiLearning: [],
-    bookJournal: [], healthLog: [],
+    bookJournal: [], healthLog: [], mentalLog: [], physicalReports: [], mentalReports: [],
     expenses: [], weddingExpenses: [], savings: [], loans: [], emergencyFund: [], financePlan: {},
   dailyPlans: {}, dailyReviews: {}, weeklyReviews: {}, weeklyPlanner: {}, usualDays: {},
 };
@@ -5831,7 +5925,8 @@ const RESETTABLE_SECTION_LABELS = {
   syllabus: "Syllabus", classes: "Classes", reading: "Topic Completion", singlePager: "Single Pager",
   ncert: "NCERT", standardBooks: "Standard Books", tamilReading: "Tamil Literature Reading",
   tamilWriting: "Tamil Literature Writing", currentAffairs: "Current Affairs", answerWriting: "GS Answer Writing",
-  topperCopies: "Topper Copies", aiLearning: "Tech Learning", bookJournal: "Book Journal", healthLog: "Health",
+  topperCopies: "Topper Copies", aiLearning: "Tech Learning", bookJournal: "Book Journal", healthLog: "Physical health: Activities",
+  mentalLog: "Mental health: Activities", physicalReports: "Physical health: Reports", mentalReports: "Mental health: Reports",
   expenses: "Finance: Monthly expenses", weddingExpenses: "Finance: Wedding expenses", savings: "Finance: Savings", loans: "Finance: Loans",
   emergencyFund: "Finance: Emergency fund", financePlan: "Finance: Budgets and goals", dailyPlans: "Daily Plans", dailyReviews: "End-of-day reviews", weeklyReviews: "Weekly reviews",
   weeklyPlanner: "Weekly Planner", usualDays: "Usual days",
@@ -5987,6 +6082,8 @@ function DangerZone({ db, updateSlice }) {
 /* ============================================================
    IMPORT / EXPORT
    ============================================================ */
+const HEALTH_REPORT_FIELDS = ["date", "reportName", "kind", "doneAt", "findings", "nextDate"];
+const HEALTH_REPORT_ALIASES = { date: ["date", "report date"], reportName: ["report"], kind: ["type"], doneAt: ["doctor or lab"], findings: ["what it says"], nextDate: ["next visit or test"] };
 const IMPORT_TARGETS = {
   classes: {
     label: "Classes", fields: ["date", "subject", "classNumber", "topic", "subtopic", "microtopic", "eta", "status"],
@@ -6093,8 +6190,19 @@ const IMPORT_TARGETS = {
     aliases: { book: ["book", "title"], author: ["author"], status: ["status"], started: ["started"], finished: ["finished"], rating: ["rating", "rating (of 5)"], takeaways: ["takeaways", "what i took from it"] },
     dupKey: r => normKey(r.book, r.author),
   },
+  mentalLog: {
+    label: "Mental Health Activities", fields: ["date", "activity", "minutes", "mood", "notes"],
+    aliases: { date: ["date"], activity: ["activity"], minutes: ["minutes"], mood: ["how i felt after", "mood"], notes: ["notes"] },
+    dupKey: r => normKey(r.date, r.activity, r.minutes),
+  },
+  physicalReports: {
+    label: "Physical Health Reports", fields: HEALTH_REPORT_FIELDS, aliases: HEALTH_REPORT_ALIASES, dupKey: r => normKey(r.date, r.reportName),
+  },
+  mentalReports: {
+    label: "Mental Health Reports", fields: HEALTH_REPORT_FIELDS, aliases: HEALTH_REPORT_ALIASES, dupKey: r => normKey(r.date, r.reportName),
+  },
   healthLog: {
-    label: "Health",
+    label: "Physical Health Activities",
     fields: ["date", "sleep", "exercise", "exerciseMinutes", "screenTime", "energy", "notes"],
     aliases: { date: ["date"], sleep: ["sleep", "sleep (hours)"], exercise: ["exercise"], exerciseMinutes: ["exercise (min)"], screenTime: ["screen time", "screen time (hours)"], energy: ["energy"], notes: ["notes"] },
     dupKey: r => normKey(r.date),
@@ -6139,6 +6247,7 @@ const IMPORT_FIELD_LABELS = {
   selfScore: "Self Score", improvementNotes: "Improvement Notes", observations: "Observations",
   author: "Author", started: "Started", finished: "Finished", rating: "Rating (of 5)", takeaways: "What I took from it",
   sleep: "Sleep (hours)", exercise: "Exercise", exerciseMinutes: "Exercise (min)", screenTime: "Screen time (hours)", energy: "Energy",
+  activity: "Activity", minutes: "Minutes", mood: "How I felt after", reportName: "Report", doneAt: "Doctor or lab", findings: "What it says", nextDate: "Next visit or test",
   what: "Spent on", category: "Category", amount: "Amount (₹)", item: "Item", paidTo: "Paid to", estimated: "Estimate (₹)", paid: "Paid (₹)", dueDate: "Next payment",
   name: "Name", kind: "Type", monthly: "Each month (₹)", target: "Goal (₹)", updated: "Updated on", lender: "Loan", borrowed: "Borrowed (₹)",
   outstanding: "Still owed (₹)", emi: "EMI (₹)", rate: "Interest (% a year)", months: "Months", startDate: "First EMI on", endDate: "Ends on", direction: "In or out", place: "Kept in",
