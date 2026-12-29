@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import * as XLSX from "xlsx";
 import { supabase } from "./supabaseClient.js";
-import { AREAS, dayCounts, DIARY_FIELDS, fromTemplate, toTemplate } from "./routine.js";
+import { AREAS, averageOf, dayCounts, DIARY_FIELDS, fromTemplate, toTemplate } from "./routine.js";
 import { DailyMinimum, DayHero, DiaryTab, MorningIntention, usePersonalDays, WeekKept } from "./personal.jsx";
 import { APP_NAME, APP_TAGLINE, BrandMark, SectionHeader } from "./shell.jsx";
 import {
@@ -11,7 +11,7 @@ import {
   Plus, Trash2, History, Check, AlertTriangle, Clock, ChevronLeft,
   ChevronRight as ChevronRightIcon, X, LogOut, LayoutDashboard, Copy, Pencil, Lock, Flame, Target,
   CalendarPlus, SkipForward, ListChecks, ExternalLink, Frown, NotebookPen,
-  Heart, Briefcase, GraduationCap, MoreHorizontal, Milestone
+  Heart, Briefcase, GraduationCap, MoreHorizontal, Milestone, Activity
 } from "lucide-react";
 
 /* ============================================================
@@ -375,6 +375,8 @@ const INCLUSION_OPTIONS = ["Included", "Not Included"];
 const CA_STATUS = ["To Read", "Read", "Noted"];
 const CA_SOURCES = ["The Hindu", "Indian Express", "PIB", "Other"];
 const AI_STATUS = ["Not Started", "In Progress", "Completed"];
+const BOOK_STATUS = ["To Read", "Reading", "Finished", "Stopped"];
+const ENERGY_LEVELS = ["Low", "Okay", "Good"];
 const TOPPER_STATUS = ["Not Completed", "Completed"];
 const SKIP_REASONS = ["Time shortage", "Office workload", "Fatigue", "Unexpected work", "Other"];
 // Enforced linear-flow chains for GenericTracker's "status" columns
@@ -429,8 +431,8 @@ const STATUS_COLOR = {
   "Not Started": "neutral", "To Read": "neutral", "Not Completed": "neutral",
   "Yet to Start": "blue",
   "In Progress": "amber", "Reading": "amber", "Partially Completed": "amber",
-  "Completed": "green", "Done": "green", "Revised": "green", "Strong": "green", "Read": "green", "Noted": "green",
-  "Not Needed": "grey", "Not Applicable": "grey", "NA": "grey",
+  "Completed": "green", "Finished": "green", "Done": "green", "Revised": "green", "Strong": "green", "Read": "green", "Noted": "green",
+  "Not Needed": "grey", "Stopped": "grey", "Not Applicable": "grey", "NA": "grey",
   "Skipped": "red", "Weak": "red",
 };
 const colorFor = (val) => STATUS_COLOR[val] || "neutral";
@@ -516,6 +518,7 @@ const SYLLABUS_SEED = [
 const STORAGE_KEYS = [
   "settings", "syllabus", "classes", "reading", "singlePager", "ncert", "standardBooks",
   "tamilReading", "tamilWriting", "currentAffairs", "answerWriting", "topperCopies", "aiLearning",
+  "bookJournal", "healthLog",
   "dailyPlans", "dailyReviews", "weeklyReviews", "weeklyPlanner", "usualDays"
 ];
 
@@ -533,6 +536,7 @@ function defaultDB() {
     syllabus: SYLLABUS_SEED.map(s => ({ id: uid(), ...s, subtopic: "", microtopic: "", history: [] })),
     classes: [], reading: [], singlePager: [], ncert: [], standardBooks: [],
     tamilReading: [], tamilWriting: [], currentAffairs: [], answerWriting: [], topperCopies: [], aiLearning: [],
+    bookJournal: [], healthLog: [],
     dailyPlans: {}, dailyReviews: {}, weeklyReviews: {},
     // { [weekStartISO_Monday]: { tasks: [{ id, text, status }] } } — status is
     // "pending" | "completed" | "skipped"; "incomplete" is never stored, only
@@ -4738,6 +4742,60 @@ function AnswerWritingTab({ db, updateSlice }) {
   );
 }
 
+// Personal section. Neither page feeds the study streak, Search or Weekly Review.
+function BookJournalTab({ db, updateSlice }) {
+  return (
+    <div className="ucc-card">
+      <h3>Books</h3>
+      <GenericTracker
+        records={db.bookJournal} setRecords={u => updateSlice("bookJournal", u)}
+        columns={[
+          { key: "book", label: "Book", width: 220 },
+          { key: "author", label: "Author", width: 160 },
+          { key: "status", label: "Status", type: "status", options: BOOK_STATUS, width: 110 },
+          { key: "started", label: "Started", type: "date", width: 120 },
+          { key: "finished", label: "Finished", type: "date", width: 120 },
+          { key: "rating", label: "Rating (of 5)", type: "select", options: ["1", "2", "3", "4", "5"], width: 90 },
+          { key: "takeaways", label: "What I took from it", type: "textarea", width: 340 },
+        ]}
+        newRecord={() => ({ book: "", author: "", status: "To Read", started: "", finished: "", rating: "", takeaways: "" })}
+      />
+    </div>
+  );
+}
+
+function HealthTab({ db, updateSlice }) {
+  const from = addDaysISO(todayISO(), -6), today = todayISO();
+  const week = db.healthLog.filter(r => r.date >= from && r.date <= today);
+  const sleep = averageOf(week, "sleep"), screen = averageOf(week, "screenTime");
+  const activeDays = new Set(week.filter(r => Number(r.exerciseMinutes) > 0).map(r => r.date)).size;
+  return (
+    <div>
+      <div className="ucc-statgrid" style={{ marginBottom: 16 }}>
+        <div className="ucc-stat"><div className="n">{sleep === null ? "—" : `${sleep} h`}</div><div className="l">Average sleep, last 7 days</div></div>
+        <div className="ucc-stat"><div className="n">{activeDays}</div><div className="l">Days with exercise, last 7 days</div></div>
+        <div className="ucc-stat"><div className="n">{screen === null ? "—" : `${screen} h`}</div><div className="l">Average screen time, last 7 days</div></div>
+      </div>
+      <div className="ucc-card">
+        <h3>Daily log</h3>
+        <GenericTracker
+          records={db.healthLog} setRecords={u => updateSlice("healthLog", u)}
+          columns={[
+            { key: "date", label: "Date", type: "date", width: 120 },
+            { key: "sleep", label: "Sleep (hours)", type: "number", width: 100 },
+            { key: "exercise", label: "Exercise", width: 180, placeholder: "Walk, gym, yoga…" },
+            { key: "exerciseMinutes", label: "Exercise (min)", type: "number", width: 100 },
+            { key: "screenTime", label: "Screen time (hours)", type: "number", width: 130 },
+            { key: "energy", label: "Energy", type: "select", options: ENERGY_LEVELS, width: 100 },
+            { key: "notes", label: "Notes", type: "textarea", width: 260 },
+          ]}
+          newRecord={() => ({ date: todayISO(), sleep: "", exercise: "", exerciseMinutes: "", screenTime: "", energy: "", notes: "" })}
+        />
+      </div>
+    </div>
+  );
+}
+
 // Office Tasks and Tech Roadmap exist in the navigation only. What they hold
 // is still to be decided (see CLAUDE.md section 19), so they store nothing.
 function PlannedTab({ children }) {
@@ -5713,13 +5771,14 @@ function SettingsTab({ db, updateSlice }) {
 const CLEARABLE_DATA_KEYS = {
   syllabus: [], classes: [], reading: [], singlePager: [], ncert: [], standardBooks: [],
   tamilReading: [], tamilWriting: [], currentAffairs: [], answerWriting: [], topperCopies: [], aiLearning: [],
+    bookJournal: [], healthLog: [],
   dailyPlans: {}, dailyReviews: {}, weeklyReviews: {}, weeklyPlanner: {}, usualDays: {},
 };
 const RESETTABLE_SECTION_LABELS = {
   syllabus: "Syllabus", classes: "Classes", reading: "Topic Completion", singlePager: "Single Pager",
   ncert: "NCERT", standardBooks: "Standard Books", tamilReading: "Tamil Literature Reading",
   tamilWriting: "Tamil Literature Writing", currentAffairs: "Current Affairs", answerWriting: "GS Answer Writing",
-  topperCopies: "Topper Copies", aiLearning: "Tech Learning", dailyPlans: "Daily Plans", dailyReviews: "End-of-day reviews", weeklyReviews: "Weekly reviews",
+  topperCopies: "Topper Copies", aiLearning: "Tech Learning", bookJournal: "Book Journal", healthLog: "Health", dailyPlans: "Daily Plans", dailyReviews: "End-of-day reviews", weeklyReviews: "Weekly reviews",
   weeklyPlanner: "Weekly Planner", usualDays: "Usual days",
 };
 // Only Syllabus needs its own extra warning in the section-wise reset:
@@ -5848,7 +5907,7 @@ function DangerZone({ db, updateSlice }) {
         <div style={{ border: "1px solid var(--red)", background: "var(--red-soft)", borderRadius: 8, padding: 12 }}>
           <p className="ucc-tiny">
             This permanently clears <strong>Syllabus, Classes, Reading, Single Pager, NCERT, Standard Books,
-            Tamil Literature Reading &amp; Writing, Current Affairs, GS Answer Writing, Tech Learning, all Daily
+            Tamil Literature Reading &amp; Writing, Current Affairs, GS Answer Writing, Tech Learning, Book Journal, Health, all Daily
             Plans, End-of-day reviews, and Weekly reviews.</strong> Your Settings (subjects, wake time, slot
             template) are kept exactly as configured. This cannot be undone. Every tracker's Drive folder is
             archived first — moved into a fresh dated folder under a shared "{ARCHIVE_ROOT_FOLDER_NAME}" folder in
@@ -5973,6 +6032,18 @@ const IMPORT_TARGETS = {
     aliases: { date: ["date"], topic: ["topic"], duration: ["duration", "duration (min)"], status: ["status"], notes: ["notes"] },
     dupKey: r => normKey(r.date, r.topic),
   },
+  bookJournal: {
+    label: "Book Journal",
+    fields: ["book", "author", "status", "started", "finished", "rating", "takeaways"],
+    aliases: { book: ["book", "title"], author: ["author"], status: ["status"], started: ["started"], finished: ["finished"], rating: ["rating", "rating (of 5)"], takeaways: ["takeaways", "what i took from it"] },
+    dupKey: r => normKey(r.book, r.author),
+  },
+  healthLog: {
+    label: "Health",
+    fields: ["date", "sleep", "exercise", "exerciseMinutes", "screenTime", "energy", "notes"],
+    aliases: { date: ["date"], sleep: ["sleep", "sleep (hours)"], exercise: ["exercise"], exerciseMinutes: ["exercise (min)"], screenTime: ["screen time", "screen time (hours)"], energy: ["energy"], notes: ["notes"] },
+    dupKey: r => normKey(r.date),
+  },
 };
 
 const IMPORT_FIELD_LABELS = {
@@ -5986,6 +6057,8 @@ const IMPORT_FIELD_LABELS = {
   selfEvaluation: "Remarks Summary", marksScored: "Marks Scored", marksMax: "Max Marks",
   title: "Topic / Title", relevantSyllabusTopic: "Topic", duration: "Duration (min)",
   selfScore: "Self Score", improvementNotes: "Improvement Notes", observations: "Observations",
+  author: "Author", started: "Started", finished: "Finished", rating: "Rating (of 5)", takeaways: "What I took from it",
+  sleep: "Sleep (hours)", exercise: "Exercise", exerciseMinutes: "Exercise (min)", screenTime: "Screen time (hours)", energy: "Energy",
 };
 // A blank workbook with just the header row (friendly labels) for one
 // import target — lets someone fill it in offline in the exact shape the
@@ -6085,6 +6158,7 @@ function ImportExportTab({ db, updateSlice, personal }) {
       if (target === "answerWriting" && !clean.status) clean.status = "Not Started";
       if (target === "topperCopies" && !clean.status) clean.status = "Not Completed";
       if (target === "aiLearning" && !clean.status) clean.status = "Not Started";
+      if (target === "bookJournal" && !clean.status) clean.status = "To Read";
       toAdd.push(clean);
     });
     updateSlice(target, prev => [...prev, ...toAdd]);
@@ -6190,6 +6264,8 @@ function ImportExportTab({ db, updateSlice, personal }) {
 const TABS = [
   { id: "today", section: "today", label: "Today", icon: Home },
   { id: "diary", section: "personal", label: "Diary", icon: NotebookPen },
+  { id: "bookJournal", section: "personal", label: "Book Journal", icon: BookOpen },
+  { id: "health", section: "personal", label: "Health", icon: Activity },
   { id: "officeTasks", section: "work", label: "Office Tasks", icon: ListChecks },
   { id: "techRoadmap", section: "work", label: "Tech Roadmap", icon: Milestone },
   { id: "aiLearning", section: "work", label: "Tech Learning", icon: Brain },
@@ -6252,6 +6328,8 @@ function Dashboard({ session }) {
   let body = null;
   if (tab === "today") body = <TodayTab db={db} updateSlice={updateSlice} onNavigate={go} personal={personal} />;
   else if (tab === "diary") body = <DiaryTab personal={personal} dateISO={diaryDate} setDateISO={setDiaryDate} addDays={addDaysISO} formatDate={fmtDateLong} today={todayISO()} />;
+  else if (tab === "bookJournal") body = <BookJournalTab db={db} updateSlice={updateSlice} />;
+  else if (tab === "health") body = <HealthTab db={db} updateSlice={updateSlice} />;
   else if (tab === "dashboard") body = <DashboardTab db={db} />;
   else if (tab === "classes") body = <ClassesTab db={db} updateSlice={updateSlice} />;
   else if (tab === "reading") body = <ReadingTab db={db} updateSlice={updateSlice} />;

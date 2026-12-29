@@ -102,7 +102,8 @@ summary will do.
   spend the AI credit. `npm run dev` does not serve `/api`.
 - **Name and sections (Dec 29, 2026, at Sarvesh's request)**: the app is
   called Triveni (`APP_NAME` in `src/shell.jsx`, and the title in
-  `index.html`). Each `TABS` entry has a `section`: `personal` (Diary),
+  `index.html`). Each `TABS` entry has a `section`: `personal` (Diary,
+  Book Journal, Health),
   `work` (Office Tasks, Tech Roadmap, Tech Learning), `upsc` (every other tracker, Dashboard, Search, Weekly
   Review), or none of the three: `today`, and `app` for Import/Export and
   Settings. A new page only needs a `TABS` entry and its `body` line. Desktop
@@ -142,6 +143,11 @@ summary will do.
   that day's plan is ticked and not skipped (`dayCounts` in `src/routine.js`).
   It is worked out from saved data and never stored; `kept` still means only
   the reading. Weekly tasks don't count, because they have no finish date.
+- **Book Journal and Health (Dec 29, 2026, at Sarvesh's request)**: plain
+  `GenericTracker` pages stored as `db.bookJournal` and `db.healthLog`. Screen
+  time is a Health column, not its own page. They are left out of Search,
+  Weekly Review and the study streak. Unlike the diary they are not encrypted.
+  Health entries are as private as diary text: never commit any.
 - **This repo is public: never commit Sarvesh's personal timetable, plans or
   diary text**, including in tests, docs, commit messages and PRs.
 - **`updateSlice` (in `useDB`) serializes its Supabase writes per storage
