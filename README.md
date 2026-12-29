@@ -1,6 +1,7 @@
 # Triveni
 
-A personal productivity app with three sections, Personal (diary), Work (office
+A personal productivity app with three sections, Personal (diary,
+book journal, health), Work (office
 tasks, tech roadmap, tech learning) and UPSC, plus a shared Today page, Import/Export and Settings.
 Formerly "UPSC 2027 Command Center"; the repository keeps that name.
 

@@ -31,6 +31,13 @@ export const fromTemplate = (rows, wakeTime) => (rows || []).filter(r => !r.time
 export const dayCounts = (personalDay, plan) =>
   !!personalDay?.kept || (plan?.blocks || []).some(b => b.done && !b.skipped);
 
+// Average of one number over some rows, to one decimal. Blank rows are left
+// out rather than counted as zero; null when nothing was logged.
+export function averageOf(rows, key) {
+  const nums = rows.map(r => r[key]).filter(v => v !== "" && v != null && !Number.isNaN(Number(v))).map(Number);
+  return nums.length ? Math.round(nums.reduce((a, b) => a + b, 0) / nums.length * 10) / 10 : null;
+}
+
 export const hasDiary = d => DIARY_FIELDS.some(([k]) => (d?.[k] || "").trim());
 
 // Adds text read from a photo below whatever is already in each box, so

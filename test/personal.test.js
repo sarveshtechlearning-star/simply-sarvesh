@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dayCounts, fromTemplate, toTemplate, weekDates } from "../src/routine.js";
+import { averageOf, dayCounts, fromTemplate, toTemplate, weekDates } from "../src/routine.js";
 import { createSaver } from "../src/saver.js";
 
 test("weeks start on Monday and cross the year", () => {
@@ -20,6 +20,10 @@ test("a day counts once the reading or any planned task is done", () => {
   assert.equal(dayCounts({ kept: true }, undefined), true);
   assert.equal(dayCounts({}, plan({ done: false }, { done: true })), true);
   assert.equal(dayCounts({}, plan({ done: false }, { done: true, skipped: true })), false);
+});
+test("averages skip blank days instead of counting them as zero", () => {
+  assert.equal(averageOf([{ sleep: "7" }, { sleep: "" }, {}, { sleep: 6.5 }], "sleep"), 6.8);
+  assert.equal(averageOf([{ sleep: "" }], "sleep"), null);
 });
 test("a burst of edits lands on the latest value, one write at a time", async () => {
   let live = 0, max = 0, stored;
