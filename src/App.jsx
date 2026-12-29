@@ -11,7 +11,7 @@ import {
   Plus, Trash2, History, Check, AlertTriangle, Clock, ChevronLeft,
   ChevronRight as ChevronRightIcon, X, LogOut, LayoutDashboard, Copy, Pencil, Lock, Flame, Target,
   CalendarPlus, SkipForward, ListChecks, ExternalLink, Frown, NotebookPen,
-  Heart, Briefcase, GraduationCap, MoreHorizontal
+  Heart, Briefcase, GraduationCap, MoreHorizontal, Milestone
 } from "lucide-react";
 
 /* ============================================================
@@ -947,6 +947,7 @@ const DRIVE_FOLDER_NAMES = {
   currentAffairs: "UPSC 2027 Command Center - Current Affairs",
   ncert: "UPSC 2027 Command Center - NCERT",
   standardBooks: "UPSC 2027 Command Center - Standard Books",
+  aiLearning: "Triveni - Tech Learning Notes",
 };
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
@@ -4729,10 +4730,18 @@ function AnswerWritingTab({ db, updateSlice }) {
   );
 }
 
-function AiLearningTab({ db, updateSlice }) {
+// Office Tasks and Tech Roadmap exist in the navigation only. What they hold
+// is still to be decided (see CLAUDE.md section 19), so they store nothing.
+function PlannedTab({ children }) {
+  return <EmptyState>{children}</EmptyState>;
+}
+
+// Shown as "Tech Learning". The storage key stays `aiLearning`, so entries
+// from when this was called AI Learning are kept.
+function TechLearningTab({ db, updateSlice }) {
   return (
     <div className="ucc-card">
-      <h3>AI learning</h3>
+      <h3>Tech learning</h3>
       <GenericTracker
         records={db.aiLearning} setRecords={u => updateSlice("aiLearning", u)}
         columns={[
@@ -4741,8 +4750,15 @@ function AiLearningTab({ db, updateSlice }) {
           { key: "duration", label: "Duration (min)", type: "number", width: 100 },
           { key: "status", label: "Status", type: "status", options: AI_STATUS, width: 120 },
           { key: "notes", label: "Notes", type: "textarea", width: 260 },
+          {
+            key: "driveFile", label: "Notes PDF", width: 170, type: "custom",
+            render: (rec, onChange, onPatch, locked) => (
+              <DriveFilesCell files={getRowFiles(rec)} db={db} updateSlice={updateSlice} onChange={onChange} folderKey="aiLearning" locked={locked}
+                namePrefix={nextFileNamePrefix(db.aiLearning, rec, r => normKey(r.topic), [["TechLearning", rec.topic], ["TechLearning"]])} />
+            ),
+          },
         ]}
-        newRecord={() => ({ date: todayISO(), topic: "", duration: 60, status: "Not Started", notes: "" })}
+        newRecord={() => ({ date: todayISO(), topic: "", duration: 60, status: "Not Started", notes: "", driveFile: null })}
       />
     </div>
   );
@@ -5380,7 +5396,7 @@ function SearchTab({ db }) {
       const hay = [a.question, a.gsPaper, a.observations, ...(a.subjects || []), ...microtopicLabels, legacyTopic].join(" ").toLowerCase();
       if (hay.includes(needle)) out.push({ module: "Topper Copies", label: `${a.gsPaper} — ${microtopicLabels.join(", ") || legacyTopic || "Untitled"}` });
     });
-    scan(db.aiLearning, "AI Learning", ["topic", "notes"], r => r.topic);
+    scan(db.aiLearning, "Tech Learning", ["topic", "notes"], r => r.topic);
     return out;
   }, [q, db]);
   return (
@@ -5695,7 +5711,7 @@ const RESETTABLE_SECTION_LABELS = {
   syllabus: "Syllabus", classes: "Classes", reading: "Topic Completion", singlePager: "Single Pager",
   ncert: "NCERT", standardBooks: "Standard Books", tamilReading: "Tamil Literature Reading",
   tamilWriting: "Tamil Literature Writing", currentAffairs: "Current Affairs", answerWriting: "GS Answer Writing",
-  topperCopies: "Topper Copies", aiLearning: "AI Learning", dailyPlans: "Daily Plans", dailyReviews: "End-of-day reviews", weeklyReviews: "Weekly reviews",
+  topperCopies: "Topper Copies", aiLearning: "Tech Learning", dailyPlans: "Daily Plans", dailyReviews: "End-of-day reviews", weeklyReviews: "Weekly reviews",
   weeklyPlanner: "Weekly Planner", usualDays: "Usual days",
 };
 // Only Syllabus needs its own extra warning in the section-wise reset:
@@ -5824,7 +5840,7 @@ function DangerZone({ db, updateSlice }) {
         <div style={{ border: "1px solid var(--red)", background: "var(--red-soft)", borderRadius: 8, padding: 12 }}>
           <p className="ucc-tiny">
             This permanently clears <strong>Syllabus, Classes, Reading, Single Pager, NCERT, Standard Books,
-            Tamil Literature Reading &amp; Writing, Current Affairs, GS Answer Writing, AI Learning, all Daily
+            Tamil Literature Reading &amp; Writing, Current Affairs, GS Answer Writing, Tech Learning, all Daily
             Plans, End-of-day reviews, and Weekly reviews.</strong> Your Settings (subjects, wake time, slot
             template) are kept exactly as configured. This cannot be undone. Every tracker's Drive folder is
             archived first — moved into a fresh dated folder under a shared "{ARCHIVE_ROOT_FOLDER_NAME}" folder in
@@ -5944,7 +5960,7 @@ const IMPORT_TARGETS = {
     dupKey: r => normKey(r.date, r.gsPaper, r.topic),
   },
   aiLearning: {
-    label: "AI Learning",
+    label: "Tech Learning",
     fields: ["date", "topic", "duration", "status", "notes"],
     aliases: { date: ["date"], topic: ["topic"], duration: ["duration", "duration (min)"], status: ["status"], notes: ["notes"] },
     dupKey: r => normKey(r.date, r.topic),
@@ -6166,7 +6182,9 @@ function ImportExportTab({ db, updateSlice, personal }) {
 const TABS = [
   { id: "today", section: "today", label: "Today", icon: Home },
   { id: "diary", section: "personal", label: "Diary", icon: NotebookPen },
-  { id: "aiLearning", section: "work", label: "AI Learning", icon: Brain },
+  { id: "officeTasks", section: "work", label: "Office Tasks", icon: ListChecks },
+  { id: "techRoadmap", section: "work", label: "Tech Roadmap", icon: Milestone },
+  { id: "aiLearning", section: "work", label: "Tech Learning", icon: Brain },
   { id: "dashboard", section: "upsc", label: "Dashboard", icon: LayoutDashboard },
   { id: "classes", section: "upsc", label: "Classes", icon: Layers },
   { id: "reading", section: "upsc", label: "Topic Completion", icon: BookOpen },
@@ -6236,7 +6254,9 @@ function Dashboard({ session }) {
   else if (tab === "tamil") body = <TamilTab db={db} updateSlice={updateSlice} />;
   else if (tab === "currentAffairs") body = <CurrentAffairsTab db={db} updateSlice={updateSlice} />;
   else if (tab === "answerWriting") body = <AnswerWritingTab db={db} updateSlice={updateSlice} />;
-  else if (tab === "aiLearning") body = <AiLearningTab db={db} updateSlice={updateSlice} />;
+  else if (tab === "officeTasks") body = <PlannedTab>Your office tasks will go here. This page isn't set up yet.</PlannedTab>;
+  else if (tab === "techRoadmap") body = <PlannedTab>Your roadmap for technical learning will go here. This page isn't set up yet.</PlannedTab>;
+  else if (tab === "aiLearning") body = <TechLearningTab db={db} updateSlice={updateSlice} />;
   else if (tab === "topics") body = <TopicMasterTab db={db} onNavigate={go} />;
   else if (tab === "search") body = <SearchTab db={db} />;
   else if (tab === "weekly") body = <WeeklyReviewTab db={db} updateSlice={updateSlice} />;

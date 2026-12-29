@@ -103,7 +103,7 @@ summary will do.
 - **Name and sections (Dec 29, 2026, at Sarvesh's request)**: the app is
   called Triveni (`APP_NAME` in `src/shell.jsx`, and the title in
   `index.html`). Each `TABS` entry has a `section`: `personal` (Diary),
-  `work` (AI Learning), `upsc` (every other tracker, Dashboard, Search, Weekly
+  `work` (Office Tasks, Tech Roadmap, Tech Learning), `upsc` (every other tracker, Dashboard, Search, Weekly
   Review), or none of the three: `today`, and `app` for Import/Export and
   Settings. A new page only needs a `TABS` entry and its `body` line. Desktop
   shows a sidebar with the open section expanded; phones show a bottom bar of
@@ -112,6 +112,13 @@ summary will do.
   change. **Google Drive folder names keep the old app name on purpose**:
   `findOrCreateDriveFolder` finds folders by name, so renaming them would
   start new, empty ones.
+- **Work section (Dec 29, 2026, at Sarvesh's request)**: Tech Learning is the
+  renamed AI Learning (`TechLearningTab`). Its page id and storage key are
+  still `aiLearning`, so older entries stay; don't rename the key. Where this
+  document says AI Learning, it means this tracker. Its optional "Notes PDF"
+  column uses `DriveFilesCell` (`folderKey="aiLearning"`) with no
+  `completionRequiresUpload`. Office Tasks and Tech Roadmap are empty pages
+  (`PlannedTab`) that store nothing; see Section 19.
 - **One look everywhere (Dec 29, 2026)**: the plum palette and Outfit font
   are now the `:root` defaults. The class `ucc-<section>` on the root sets
   `--accent` and the `SectionHeader` band colours, so use `--accent`, not a
@@ -918,7 +925,8 @@ summary will do.
   (see `DRIVE_FOLDER_NAMES`) to keep each tracker's PDFs in their own
   Drive folder. Wired up for Single Pager, Classes, GS Answer Writing,
   Topper Copies, Tamil Reading/Writing, Current Affairs, and (Sep 13,
-  2026, freeze exception) NCERT and Standard Books. `ensureDriveFolder`
+  2026, freeze exception) NCERT and Standard Books, and (Dec 29, 2026) Tech
+  Learning. `ensureDriveFolder`
   falls back to the legacy singular `settings.driveFolderId` only for
   the `singlePager` key, to avoid creating a duplicate folder for
   existing users; new folder ids live in `settings.driveFolders[folderKey]`.
@@ -1385,6 +1393,11 @@ below; that policy is kept only as history):**
   first ten days under the old rule (see the dated notes below).
 - If Sunday's window isn't enough time to finish something, it waits for
   the following Sunday rather than bleeding into the rest of the week.
+- **One-day exemption: Tuesday, Dec 29, 2026 only (Sarvesh's explicit
+  request that day).** Features may be built and shipped on this date
+  without queuing. It ends at midnight IST; from Dec 30 the Sunday-only rule
+  applies again as written. It changes nothing else: PRs are still merged
+  only when Sarvesh says so.
 
 _Sep 13, 2026: the standing weekly window above replaced the ad-hoc
 "tightened Sep 7" exception policy that follows, after two ad-hoc
@@ -1536,3 +1549,11 @@ live is Sarvesh's decision._
 _Dec 29, 2026: the Triveni rename, the Personal/Work/UPSC sections and the
 app-wide restyle were also asked for on that Tuesday. Same handling: built on
 a branch, left unmerged, go-live timing is Sarvesh's decision._
+
+_Dec 29, 2026: the Work tabs (Tech Learning rename and notes upload, plus the
+two empty pages below) were asked for the same Tuesday and shipped that day
+under the one-day exemption above._
+
+- **Office Tasks and Tech Roadmap (Work section).** Sarvesh wants both tabs
+  but said their contents come later. Agree what each one holds with him
+  before building; until then they stay empty pages.
