@@ -165,7 +165,10 @@ summary will do.
   amount owed and end date from `borrowed`, `rate`, `months` and `startDate`
   (first EMI), assuming EMIs are paid on time. The typed `emi`, `outstanding`
   and `endDate` are only a fallback for loans without those details; use
-  `loanFigures`, never the raw fields. `GenericTracker` gained `hideReorder` (rows shown
+  `loanFigures`, never the raw fields. Prepayments are a `prepayments` array
+  inside each loan row (date, amount, effect: `PREPAYMENT_EFFECTS`); each saves
+  interest from its own day, and future-dated ones count only as a plan.
+  `GenericTracker` gained `hideReorder` (rows shown
   are a filtered set) and columns gained `inputWidth`.
 - **This repo is public: never commit Sarvesh's personal timetable, plans or
   diary text**, including in tests, docs, commit messages and PRs.
