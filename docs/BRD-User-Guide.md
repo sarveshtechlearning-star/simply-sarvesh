@@ -1,4 +1,4 @@
-# UPSC 2027 Command Center — BRD & Tester User Guide
+# Simply Sarvesh — BRD & Tester User Guide
 
 > **Document scope**: this describes the app as of commit `42ded49`
 > ("Merge pull request #65 — fix: streak requires completion") on `main`.
@@ -13,7 +13,7 @@
 
 ## 1. What is this application?
 
-UPSC 2027 Command Center is a **personal exam-preparation tracker and
+Simply Sarvesh is a **personal exam-preparation tracker and
 archive** built for one person's UPSC Civil Services 2027 preparation. It
 is not a generic to-do app — every table in it is wired back to a single
 UPSC syllabus tree, so a class attended, a note made, a book chapter read,

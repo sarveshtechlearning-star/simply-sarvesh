@@ -1,9 +1,10 @@
-# Triveni
+# Simply Sarvesh
 
 A personal productivity app with three sections, Personal (diary,
 book journal, health), Work (office
 tasks, tech roadmap, tech learning) and UPSC, plus a shared Today page, Import/Export and Settings.
-Formerly "UPSC 2027 Command Center"; the repository keeps that name.
+Formerly "Triveni", and before that "UPSC 2027 Command Center"; the
+repository keeps that name.
 
 The UPSC section is a UPSC 2027 preparation tracker: dashboard, class
 tracker, reading tracker, syllabus, single pagers, NCERT, standard books,
@@ -85,7 +86,7 @@ Supabase, only its Drive file id/name are. To enable it:
 5. The first time you click **Upload** on a Single Pager row, Google will
    ask you to sign in and approve access — scoped to `drive.file`, meaning
    this app can only see files it creates itself, nothing else in your
-   Drive. Files land in a folder named "UPSC 2027 Command Center - Single
+   Drive. Files land in a folder named "Simply Sarvesh - Single
    Pagers".
 
 If this isn't configured, the rest of the app works exactly as before —
