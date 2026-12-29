@@ -1393,6 +1393,11 @@ below; that policy is kept only as history):**
   first ten days under the old rule (see the dated notes below).
 - If Sunday's window isn't enough time to finish something, it waits for
   the following Sunday rather than bleeding into the rest of the week.
+- **One-day exemption: Tuesday, Dec 29, 2026 only (Sarvesh's explicit
+  request that day).** Features may be built and shipped on this date
+  without queuing. It ends at midnight IST; from Dec 30 the Sunday-only rule
+  applies again as written. It changes nothing else: PRs are still merged
+  only when Sarvesh says so.
 
 _Sep 13, 2026: the standing weekly window above replaced the ad-hoc
 "tightened Sep 7" exception policy that follows, after two ad-hoc
@@ -1546,8 +1551,8 @@ app-wide restyle were also asked for on that Tuesday. Same handling: built on
 a branch, left unmerged, go-live timing is Sarvesh's decision._
 
 _Dec 29, 2026: the Work tabs (Tech Learning rename and notes upload, plus the
-two empty pages below) were asked for the same Tuesday. Built on a branch,
-left unmerged for Sarvesh to time._
+two empty pages below) were asked for the same Tuesday and shipped that day
+under the one-day exemption above._
 
 - **Office Tasks and Tech Roadmap (Work section).** Sarvesh wants both tabs
   but said their contents come later. Agree what each one holds with him
