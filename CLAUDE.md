@@ -127,6 +127,11 @@ summary will do.
   with ticked tasks. `PlanBlock` is one line with its fields behind an expand
   button, "Add a task" is always visible until Finalize, and `DayArc` sits in
   a closed `<details>`. Save errors are a fixed banner (`.ucc-saveerror`).
+- **Page width (Dec 29, 2026, at Sarvesh's request)**: every page's header
+  and content share one centred column, up to `--page` (1560px) wide, through
+  the `--gutter` side padding. Use `--gutter` rather than a `max-width` on one
+  page. This replaced the 1180px limit and Classes' own wider one. His screen
+  is about 1900px wide, so check wide layouts too.
 - **This repo is public: never commit Sarvesh's personal timetable, plans or
   diary text**, including in tests, docs, commit messages and PRs.
 - **`updateSlice` (in `useDB`) serializes its Supabase writes per storage
@@ -1167,15 +1172,10 @@ summary will do.
   Micro Topic tag picker, the Drive uploader) work in the drawer with no
   special-casing — they only ever depend on `rec` and the two callbacks,
   never on being inside a `<tr>` or on `rec` already existing in
-  `records`. Classes also gets a moderate width bump over the app default
-  (`.ucc-content-wide`, `max-width:1450px` vs. the normal `1180px`,
-  applied in the shell via `tab === "classes"`) — a fixed, deliberately
-  more modest number than the table would need if the drawer were a
-  permanent column, since it no longer is. Currently wired up for Classes
+  `records`. Currently wired up for Classes
   only — enable it on another `GenericTracker`-based tab by adding
-  `quickAddLabel`/`quickAddOrder` to that tab's `<GenericTracker>` call
-  (and its own `-wide` content class in the shell, if it also needs more
-  table width); no other plumbing required.
+  `quickAddLabel`/`quickAddOrder` to that tab's `<GenericTracker>` call; no
+  other plumbing required.
 - **`GenericTracker` paginates at 100 rows (`PAGE_SIZE`) — this is a
   second, separate performance fix from the `getSyllabusIndex`/
   `getSourceIdentifiedIndex` caching described above, not a duplicate of

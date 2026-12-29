@@ -278,7 +278,7 @@ export function DayHero({ dateISO, isToday, kept, hard, done, total, onPrev, onN
     <header className="ucc-hero">
       <svg className="scene" viewBox="0 0 1000 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
         <defs><linearGradient id="ucc-sun" x2="0" y2="1"><stop stopColor="#fff3c4" /><stop offset="1" stopColor="#ffc05c" /></linearGradient></defs>
-        <g className="sun" style={{ transform: `translateY(${-90 * progress}px)` }}>
+        <g className="sun" style={{ transform: `translateY(${-60 * progress}px)` }}>
           <circle cx="600" cy="225" r="78" fill="#ffd9a0" opacity=".3" /><circle cx="600" cy="225" r="50" fill="url(#ucc-sun)" />
         </g>
         <path d="M0 230Q170 165 330 215T640 200T1000 190V300H0Z" fill="#a8466f" />
@@ -331,7 +331,7 @@ export function WeekKept({ personal, dateISO, onSelectDate }) {
           );
         })}
       </div>
-      <p className="ucc-tiny">{kept} of 7 kept. The aim is 5, and a missed day needs no catching up.</p>
+      <p className="ucc-tiny">Read on {kept} of 7 days this week. Aim for 5. If you miss a day, just carry on.</p>
     </>
   );
 }

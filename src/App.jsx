@@ -32,11 +32,13 @@ const CSS = `
     --sec-s5:#9C4F6E; --sec-s6:#3B6B94; --sec-s7:#6E7A3A; --sec-custom:#5B6470;
     /* One colour per section, plus the two ends of its header band. */
     --accent:#c93a22; --band-a:#33214f; --band-b:#6d3268;
+    --page:1560px; --gutter:max(26px, calc((100% - var(--page)) / 2));
   }
   .ucc-personal{--accent:#a62f68; --band-a:#4a1f4d; --band-b:#b0487a;}
   .ucc-work{--accent:#2558b8; --band-a:#1c2c5e; --band-b:#3f6fc4;}
   .ucc-upsc{--accent:#8a5300; --band-a:#4b2a1c; --band-b:#ad6a1c;}
   *{box-sizing:border-box;}
+  body{margin:0;}
   .ucc-root{
     font-family:'Outfit',system-ui,-apple-system,sans-serif; color:var(--ink);
     background:var(--paper); min-height:100vh; font-size:15px; line-height:1.45;
@@ -64,11 +66,11 @@ const CSS = `
   .ucc-nav-foot{padding:10px 12px 14px; border-top:1px solid rgba(255,255,255,.14);}
   .ucc-nav-foot .ucc-tiny{color:#b9aed0; padding:6px 13px; word-break:break-all;}
   .ucc-main{flex:1; min-width:0; display:flex; flex-direction:column;}
-  .ucc-topbar{display:flex; align-items:center; justify-content:space-between; padding:14px 26px 0;}
+  .ucc-topbar{display:flex; align-items:center; justify-content:space-between; padding:14px var(--gutter) 0;}
   .ucc-topbar h2{margin:0; font-size:19px; font-weight:600;}
   .ucc-band{
     position:relative; overflow:hidden; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
-    gap:10px 20px; padding:22px 26px 26px; color:#fff; background:linear-gradient(100deg,var(--band-a) 35%,var(--band-b));
+    gap:10px 20px; padding:22px var(--gutter) 26px; color:#fff; background:linear-gradient(100deg,var(--band-a) 35%,var(--band-b));
   }
   .ucc-band > svg{position:absolute; inset:0; width:100%; height:100%; fill:var(--band-a);}
   .ucc-band .text, .ucc-band .side{position:relative;}
@@ -104,21 +106,16 @@ const CSS = `
     0%, 100%{box-shadow:0 0 0 0 rgba(180,64,42,0.30);}
     50%{box-shadow:0 0 0 7px rgba(180,64,42,0);}
   }
-  .ucc-content{padding:22px 26px 60px 26px; max-width:1180px; width:100%;}
-  /* Classes gets a bit more width than the app default now that its rows
-     routinely carry several Topic tags per cell — a moderate bump (not
-     the full range that would be needed to fit a permanent sidebar too,
-     since the quick-add panel is a drawer/overlay now, not a persistent
-     column — see .ucc-quickadd-drawer below). Applied only when
-     tab === "classes" in the shell; other tabs are unaffected. */
-  .ucc-content-wide{ max-width:1450px; }
+  /* Header and content share one centred column up to --page wide, so they
+     stay lined up on any screen. */
+  .ucc-content{padding:22px var(--gutter) 60px;}
   /* Quick-add drawer (GenericTracker's optional quickAddLabel prop) — a
      small tab-like button fixed to the right edge of the viewport; clicking
      it slides in an overlay panel with the same fields as before. Being an
      overlay (not a permanent flex column, which is what the previous
      version of this used) means it never costs the table any width while
      closed, which is most of the time — the table gets the full
-     ucc-content-wide width, and the drawer just floats on top for the
+     content width, and the drawer just floats on top for the
      brief moment it's open.
   */
   .ucc-quickadd-fab{
@@ -240,7 +237,7 @@ const CSS = `
   .ucc-calm .ucc-input, .ucc-calm .ucc-select, .ucc-calm .ucc-textarea{border-color:var(--line-strong); border-radius:12px; padding:9px 11px; font-size:16px; min-height:42px;}
   .ucc-calm .ucc-card{border:0; padding:0;}
   .ucc-calm .ucc-empty{background:var(--grey-soft); border:0; border-radius:14px; font-size:15px;}
-  .ucc-hero{position:relative; height:250px; overflow:hidden; border-radius:20px; background:linear-gradient(#3d2a78,#c5517b 58%,#ffa26b); color:#fff;}
+  .ucc-hero{position:relative; height:clamp(250px, 17vw, 290px); overflow:hidden; border-radius:20px; background:linear-gradient(#3d2a78,#c5517b 58%,#ffa26b); color:#fff;}
   .ucc-hero svg.scene{position:absolute; inset:0; width:100%; height:100%;}
   .ucc-hero .sun{transition:transform .7s;}
   .ucc-hero .text{position:relative; display:flex; gap:12px; justify-content:space-between; padding:22px 24px;}
@@ -261,7 +258,7 @@ const CSS = `
   .ucc-calm .ucc-minimum .ucc-btn{background:#fff; color:var(--hot); font-weight:600;}
   .ucc-week{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px;}
   .ucc-week button{border:0; background:none; padding:0; font:inherit; font-size:14px; color:var(--ink); cursor:pointer;}
-  .ucc-week i{display:grid; place-items:center; aspect-ratio:1; border-radius:50%; background:var(--grey-soft); font-style:normal; margin:3px 3px 5px;}
+  .ucc-week i{display:grid; place-items:center; aspect-ratio:1; border-radius:50%; background:var(--grey-soft); font-style:normal; max-width:58px; margin:3px auto 5px;}
   .ucc-week i.kept{background:var(--hot); color:#fff;}
   .ucc-week [aria-current] i{outline:2px solid var(--ink); outline-offset:2px;}
   .ucc-planblock{border-bottom:1px solid var(--line); padding:6px 0;}
@@ -6314,7 +6311,7 @@ function Dashboard({ session }) {
               ))}
             </nav>
           )}
-          <div className={`ucc-content${tab === "classes" ? " ucc-content-wide" : ""}`}>{body}</div>
+          <div className="ucc-content">{body}</div>
         </div>
       </div>
       <nav className="ucc-sections" aria-label="Sections">
