@@ -1,13 +1,15 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import * as XLSX from "xlsx";
 import { supabase } from "./supabaseClient.js";
+import { AREAS, fromTemplate, toTemplate } from "./routine.js";
+import { DailyMinimum, DiaryTab, usePersonalDays } from "./personal.jsx";
 import {
   Home, BookOpen, Layers, FileText, Library, BookMarked, Languages,
   Newspaper, PenTool, Brain, Search as SearchIcon, BarChart3,
   Settings as SettingsIcon, Upload, Download, ChevronUp, ChevronDown,
   Plus, Trash2, History, Check, AlertTriangle, Clock, ChevronLeft,
   ChevronRight as ChevronRightIcon, X, LogOut, LayoutDashboard, Copy, Pencil, Lock, Flame, Target,
-  CalendarPlus, SkipForward, ListChecks, ExternalLink, Frown
+  CalendarPlus, SkipForward, ListChecks, ExternalLink, Frown, NotebookPen
 } from "lucide-react";
 
 /* ============================================================
@@ -211,6 +213,31 @@ const CSS = `
     display:flex; gap:8px; align-items:center; background:var(--red-soft); color:var(--red);
     border-radius:6px; padding:8px 12px; font-size:12.5px; font-weight:600; margin:8px 0;
   }
+  /* Daily minimum + Diary (src/personal.jsx) and task areas. */
+  .ucc-minimum{display:flex; flex-wrap:wrap; gap:18px; background:var(--amber-soft);}
+  .ucc-week{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px;}
+  .ucc-week button{border:0; background:none; padding:0; font:inherit; font-size:12px; color:var(--ink); cursor:pointer;}
+  .ucc-week i{display:grid; place-items:center; aspect-ratio:1; border-radius:50%; background:#fff; font-style:normal; margin-bottom:3px;}
+  .ucc-week i.kept{background:var(--green); color:#fff;}
+  .ucc-week [aria-current] i{outline:2px solid var(--navy); outline-offset:1px;}
+  .ucc-diary{display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:16px; align-items:start;}
+  .ucc-diary-field{display:block; font-weight:600; margin-bottom:14px;}
+  .ucc-diary-field textarea{margin-top:5px; font-size:16px; font-weight:400;}
+  .ucc-diary article{border-top:1px solid var(--line); margin-top:10px; padding-top:6px;}
+  .ucc-diary article p{margin:4px 0 8px; white-space:pre-wrap; overflow-wrap:anywhere;}
+  .ucc-area{border:0; border-radius:20px; padding:4px 8px; font:inherit; font-size:12px; font-weight:600; background:var(--grey-soft); color:var(--ink-muted);}
+  .ucc-area.personal{background:var(--red-soft); color:var(--red);}
+  .ucc-area.work{background:var(--blue-soft); color:var(--blue);}
+  .ucc-area.upsc{background:var(--amber-soft); color:#7A4E0E;}
+  .ucc-done{width:20px; height:20px; accent-color:var(--green); margin:0;}
+  @media (max-width: 880px){
+    .ucc-diary{grid-template-columns:minmax(0,1fr);}
+    .ucc-minimum .ucc-btn, .ucc-diary .ucc-btn{min-height:44px;}
+    .ucc-planblock{flex-direction:column; gap:8px;}
+    .ucc-planblock .time{width:100%; display:flex; align-items:center; gap:10px;}
+    .ucc-planblock .time > *{margin-top:0 !important;}
+    .ucc-planblock .body{width:100%;}
+  }
   .ucc-tabbar{display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:14px; flex-wrap:wrap;}
   .ucc-tabbar button{
     background:none; border:none; padding:8px 12px; font-size:12.8px; font-weight:600; color:var(--ink-muted);
@@ -407,7 +434,7 @@ const SYLLABUS_SEED = [
 const STORAGE_KEYS = [
   "settings", "syllabus", "classes", "reading", "singlePager", "ncert", "standardBooks",
   "tamilReading", "tamilWriting", "currentAffairs", "answerWriting", "topperCopies", "aiLearning",
-  "dailyPlans", "dailyReviews", "weeklyReviews", "weeklyPlanner"
+  "dailyPlans", "dailyReviews", "weeklyReviews", "weeklyPlanner", "usualDays"
 ];
 
 function defaultDB() {
@@ -431,6 +458,8 @@ function defaultDB() {
     // same Monday-start weekStartISO() used by the Weekly Review journal, so
     // task counts fold into that same weekly report — see WeeklyReviewTab.
     weeklyPlanner: {},
+    // { [dayType]: [{ label, time, duration, area }] } — see addUsualDay.
+    usualDays: {},
   };
 }
 
@@ -2903,10 +2932,13 @@ function computePendingTasks(db) {
 /* ============================================================
    TODAY / DASHBOARD TAB
    ============================================================ */
-function TodayTab({ db, updateSlice, onNavigate }) {
+function TodayTab({ db, updateSlice, onNavigate, personal }) {
   const [dateISO, setDateISO] = useState(todayISO());
   const [addOpen, setAddOpen] = useState(false);
   const [newTaskText, setNewTaskText] = useState("");
+  const [newTaskArea, setNewTaskArea] = useState("personal");
+  const [areaFilter, setAreaFilter] = useState("all");
+  const hardDay = !!personal.days?.[dateISO]?.hard;
   const settings = db.settings;
   const plan = db.dailyPlans[dateISO] || initDayPlan(dateISO, settings);
 
@@ -3065,13 +3097,33 @@ function TodayTab({ db, updateSlice, onNavigate }) {
       blocks: [...(p.blocks || []), {
         id: uid(), label: text, time: nextTaskDefaultTime(p), duration: 30, break: 0,
         status: "Not Started", skipped: false, skipReason: "", completedAt: null, journal: "", custom: true,
+        area: newTaskArea,
       }],
     }));
+    setAreaFilter("all");
     setNewTaskText("");
+  }
+  // Only ever on request, and only into an empty day — nothing is
+  // auto-populated (see CLAUDE.md on the removed slot template).
+  function addUsualDay() {
+    setPlan(p => (p.blocks || []).length ? p : {
+      ...p,
+      blocks: fromTemplate(db.usualDays[p.dayType || defaultDayType(dateISO)], p.wakeTime).map(b => ({
+        id: uid(), ...b, break: 0,
+        status: "Not Started", skipped: false, skipReason: "", completedAt: null, journal: "", custom: true,
+      })),
+    });
   }
   function finalizeDay() {
     setPlan(p => ({ ...p, finalized: true }));
     setAddOpen(false);
+  }
+
+  const dayType = plan.dayType || defaultDayType(dateISO);
+  const usual = fromTemplate(db.usualDays[dayType], plan.wakeTime);
+  function saveUsualDay() {
+    if ((db.usualDays[dayType] || []).length && !window.confirm(`Replace your saved usual ${dayType} day with this one?`)) return;
+    updateSlice("usualDays", prev => ({ ...prev, [dayType]: toTemplate(computePlanTimes(plan).blocks.map(b => ({ ...b, time: b.time ?? minutesToTimeInput(b.start) }))) }));
   }
 
   const { wakeMinutes, blocks: timedBlocks } = computePlanTimes(plan);
@@ -3143,21 +3195,44 @@ function TodayTab({ db, updateSlice, onNavigate }) {
         {dayConfirmed && <DayArc blocks={timedBlocks} wakeMinutes={wakeMinutes} sleepMinutes={sleepMinutes} />}
       </div>
 
+      <DailyMinimum personal={personal} dateISO={dateISO} onSelectDate={setDateISO} onOpenDiary={() => onNavigate("diary")} />
+
       <div className="ucc-flex wrap" style={{ alignItems: "flex-start", gap: 12 }}>
-        <div className="ucc-card" style={{ flex: "3 1 420px", margin: 0 }}>
+        <div className="ucc-card" style={{ flex: "3 1 420px", margin: 0, minWidth: 0 }}>
           <h3>Today's plan</h3>
-          {!dayConfirmed ? (
+          {hardDay ? (
+            <p style={{ margin: 0 }}>Hard day: only the 15 minutes of reading counts. Your plan is hidden, not deleted.</p>
+          ) : !dayConfirmed ? (
             <p className="ucc-tiny">Confirm your wake time and day type above to start planning today.</p>
           ) : (
             <>
               <p className="ucc-tiny" style={{ marginTop: -4 }}>A quick hourly journal — jot a line on what you actually did in each slot. Detailed logging (topics, PDFs, marks) stays on each tracker's own tab.</p>
-              {timedBlocks.map((b, i) => (
+              {timedBlocks.length > 0 && (
+                <div className="ucc-flex wrap" style={{ marginBottom: 10 }}>
+                  {Object.entries({ all: "All", ...AREAS }).map(([k, label]) => (
+                    <button key={k} className={`ucc-btn${areaFilter === k ? " primary" : ""}`} aria-pressed={areaFilter === k} onClick={() => setAreaFilter(k)}>{label}</button>
+                  ))}
+                  <span className="ucc-tiny">{timedBlocks.filter(b => b.done).length} of {timedBlocks.filter(b => !b.skipped).length} done</span>
+                </div>
+              )}
+              {timedBlocks.map((b, i) => (areaFilter === "all" || b.area === areaFilter) && (
                 <PlanBlock key={b.id} block={b} onUpdate={patch => updateBlock(b.id, patch)}
-                  onMoveUp={i > 0 ? () => moveBlock(b.id, -1) : null}
-                  onMoveDown={i < timedBlocks.length - 1 ? () => moveBlock(b.id, 1) : null}
+                  onMoveUp={areaFilter === "all" && i > 0 ? () => moveBlock(b.id, -1) : null}
+                  onMoveDown={areaFilter === "all" && i < timedBlocks.length - 1 ? () => moveBlock(b.id, 1) : null}
                   onRemove={() => removeBlock(b.id)} />
               ))}
-              {timedBlocks.length === 0 && <EmptyState>No tasks added yet — use "Add tasks" below.</EmptyState>}
+              {timedBlocks.length === 0 && (
+                <EmptyState>
+                  No tasks added yet — use "Add tasks" below{!finalized && usual.length > 0 ? `, or start from your usual ${dayType} day.` : "."}
+                  {!finalized && usual.length > 0 && <div style={{ marginTop: 10 }}><button className="ucc-btn primary" onClick={addUsualDay}><ListChecks size={14} /> Add my usual day</button></div>}
+                </EmptyState>
+              )}
+              {timedBlocks.length > 0 && areaFilter !== "all" && !timedBlocks.some(b => b.area === areaFilter) && (
+                <EmptyState>No {AREAS[areaFilter]} tasks in this plan.</EmptyState>
+              )}
+              {timedBlocks.length > 0 && (
+                <button className="ucc-btn ghost" onClick={saveUsualDay}><Copy size={14} /> Save as my usual {dayType} day</button>
+              )}
               {!finalized && (
                 <div style={{ marginTop: 8 }}>
                   <div className="ucc-flex wrap" style={{ gap: 8, alignItems: "center" }}>
@@ -3184,6 +3259,9 @@ function TodayTab({ db, updateSlice, onNavigate }) {
                         <input type="text" className="ucc-input" style={{ flex: "1 1 200px" }} placeholder="New task name" value={newTaskText}
                           onChange={e => setNewTaskText(e.target.value)}
                           onKeyDown={e => { if (e.key === "Enter") addNewTask(); }} />
+                        <select className="ucc-select" style={{ width: "auto" }} aria-label="Area" value={newTaskArea} onChange={e => setNewTaskArea(e.target.value)}>
+                          {Object.entries(AREAS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                        </select>
                         <button className="ucc-btn" onClick={addNewTask}><Plus size={14} /> Add</button>
                       </div>
                     </div>
@@ -3524,11 +3602,15 @@ function PlanBlock({ block, onUpdate, onMoveUp, onMoveDown, onRemove }) {
       </div>
       <div className="body">
         <div className="ucc-flex between wrap">
+          {!block.skipped && (
+            <input type="checkbox" className="ucc-done" checked={!!block.done} aria-label={`Done: ${block.label}`}
+              onChange={e => onUpdate({ done: e.target.checked })} />
+          )}
           {block.custom ? (
             <input
               type="text"
               className="ucc-input"
-              style={{ fontWeight: 700, flex: "1 1 160px", minWidth: 120, marginRight: 8 }}
+              style={{ fontWeight: 700, flex: "1 1 160px", minWidth: 120, marginRight: 8, textDecoration: block.done ? "line-through" : "none" }}
               value={block.label}
               onChange={e => onUpdate({ label: e.target.value })}
               placeholder="Task name"
@@ -3536,14 +3618,18 @@ function PlanBlock({ block, onUpdate, onMoveUp, onMoveDown, onRemove }) {
           ) : (
             <strong>{block.label}</strong>
           )}
-          <div className="ucc-flex" style={{ gap: 10, alignItems: "center" }}>
+          <div className="ucc-flex wrap" style={{ gap: 10, alignItems: "center" }}>
+            <select className={`ucc-area ${block.area || ""}`} aria-label={`Area: ${block.label}`} value={block.area || ""} onChange={e => onUpdate({ area: e.target.value })}>
+              <option value="">No area</option>
+              {Object.entries(AREAS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+            </select>
             <label className="ucc-tiny" style={{ display: "flex", alignItems: "center", gap: 4 }} title="Gap after this task before the next one starts">
               Break <MinutesInput value={block.break || 0} onCommit={b => onUpdate({ break: b })} width={46} /> min
             </label>
             {onMoveUp && <IconBtn icon={ChevronUp} onClick={onMoveUp} title="Move up" />}
             {onMoveDown && <IconBtn icon={ChevronDown} onClick={onMoveDown} title="Move down" />}
             <SkipToggle skipped={block.skipped} skipReason={block.skipReason}
-              onSkip={r => onUpdate({ skipped: true, skipReason: r })}
+              onSkip={r => onUpdate({ skipped: true, skipReason: r, done: false })}
               onUnskip={() => onUpdate({ skipped: false, skipReason: "" })} />
             {onRemove && <IconBtn icon={Trash2} onClick={onRemove} title="Remove" danger />}
           </div>
@@ -5614,6 +5700,7 @@ function WeeklyReviewTab({ db, updateSlice }) {
                   <div className="ucc-flex wrap" style={{ gap: 6 }}>
                     <span className="ucc-tiny ucc-mono" style={{ minWidth: 110 }}>{minutesToTime(t.start)}–{minutesToTime(t.end)} ({t.duration}m)</span>
                     <span className="ucc-tiny" style={{ fontWeight: 600 }}>{t.label}</span>
+                    {t.done && !t.skipped && <Badge tone="green">Done</Badge>}
                     {t.skipped && <Badge tone="grey">Skipped{t.skipReason ? `: ${t.skipReason}` : ""}</Badge>}
                   </div>
                   {!t.skipped && (
@@ -5700,14 +5787,14 @@ function SettingsTab({ db, updateSlice }) {
 const CLEARABLE_DATA_KEYS = {
   syllabus: [], classes: [], reading: [], singlePager: [], ncert: [], standardBooks: [],
   tamilReading: [], tamilWriting: [], currentAffairs: [], answerWriting: [], topperCopies: [], aiLearning: [],
-  dailyPlans: {}, dailyReviews: {}, weeklyReviews: {}, weeklyPlanner: {},
+  dailyPlans: {}, dailyReviews: {}, weeklyReviews: {}, weeklyPlanner: {}, usualDays: {},
 };
 const RESETTABLE_SECTION_LABELS = {
   syllabus: "Syllabus", classes: "Classes", reading: "Topic Completion", singlePager: "Single Pager",
   ncert: "NCERT", standardBooks: "Standard Books", tamilReading: "Tamil Literature Reading",
   tamilWriting: "Tamil Literature Writing", currentAffairs: "Current Affairs", answerWriting: "GS Answer Writing",
   topperCopies: "Topper Copies", aiLearning: "AI Learning", dailyPlans: "Daily Plans", dailyReviews: "End-of-day reviews", weeklyReviews: "Weekly reviews",
-  weeklyPlanner: "Weekly Planner",
+  weeklyPlanner: "Weekly Planner", usualDays: "Usual days",
 };
 // Only Syllabus needs its own extra warning in the section-wise reset:
 // every other tracker stores its own readable subject/topic/etc. text, so
@@ -5986,7 +6073,7 @@ function downloadImportTemplate(targetKey) {
   XLSX.writeFile(wb, `upsc-2027-${targetKey}-template.xlsx`);
 }
 
-function ImportExportTab({ db, updateSlice }) {
+function ImportExportTab({ db, updateSlice, personal }) {
   const [file, setFile] = useState(null);
   const [sheetNames, setSheetNames] = useState([]);
   const [sheet, setSheet] = useState("");
@@ -6088,7 +6175,7 @@ function ImportExportTab({ db, updateSlice }) {
     XLSX.writeFile(wb, "upsc-2027-export.xlsx");
   }
   function exportJSON() {
-    downloadBlob(JSON.stringify(db, null, 2), "upsc-2027-export.json", "application/json");
+    downloadBlob(JSON.stringify({ ...db, personalDays: personal.days }, null, 2), "upsc-2027-export.json", "application/json");
   }
 
   return (
@@ -6157,8 +6244,9 @@ function ImportExportTab({ db, updateSlice }) {
         <h3>Export / backup</h3>
         <div className="ucc-flex wrap">
           <button className="ucc-btn" onClick={exportAllExcel}><Download size={14} /> Export all as Excel</button>
-          <button className="ucc-btn" onClick={exportJSON}><Download size={14} /> Export all as JSON</button>
+          <button className="ucc-btn" onClick={exportJSON} disabled={!personal.days}><Download size={14} /> Export all as JSON</button>
         </div>
+        <p className="ucc-tiny">The JSON file includes your private diary. The Excel file does not.</p>
       </div>
     </div>
   );
@@ -6169,6 +6257,7 @@ function ImportExportTab({ db, updateSlice }) {
    ============================================================ */
 const TABS = [
   { id: "today", label: "Today", icon: Home },
+  { id: "diary", label: "Diary", icon: NotebookPen },
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "classes", label: "Classes", icon: Layers },
   { id: "reading", label: "Topic Completion", icon: BookOpen },
@@ -6190,6 +6279,8 @@ const TABS = [
 function Dashboard({ session }) {
   const { db, loaded, updateSlice, saveError } = useDB(session.user.id);
   const [tab, setTab] = useState("today");
+  const personal = usePersonalDays(session.user.id);
+  const [diaryDate, setDiaryDate] = useState(todayISO());
 
   if (!loaded || !db) {
     return (
@@ -6203,7 +6294,8 @@ function Dashboard({ session }) {
   const activeTabDef = TABS.find(t => t.id === tab);
 
   let body = null;
-  if (tab === "today") body = <TodayTab db={db} updateSlice={updateSlice} onNavigate={setTab} />;
+  if (tab === "today") body = <TodayTab db={db} updateSlice={updateSlice} onNavigate={setTab} personal={personal} />;
+  else if (tab === "diary") body = <DiaryTab personal={personal} dateISO={diaryDate} setDateISO={setDiaryDate} addDays={addDaysISO} formatDate={fmtDateLong} today={todayISO()} />;
   else if (tab === "dashboard") body = <DashboardTab db={db} />;
   else if (tab === "classes") body = <ClassesTab db={db} updateSlice={updateSlice} />;
   else if (tab === "reading") body = <ReadingTab db={db} updateSlice={updateSlice} />;
@@ -6218,7 +6310,7 @@ function Dashboard({ session }) {
   else if (tab === "topics") body = <TopicMasterTab db={db} onNavigate={setTab} />;
   else if (tab === "search") body = <SearchTab db={db} />;
   else if (tab === "weekly") body = <WeeklyReviewTab db={db} updateSlice={updateSlice} />;
-  else if (tab === "importExport") body = <ImportExportTab db={db} updateSlice={updateSlice} />;
+  else if (tab === "importExport") body = <ImportExportTab db={db} updateSlice={updateSlice} personal={personal} />;
   else if (tab === "settings") body = <SettingsTab db={db} updateSlice={updateSlice} />;
 
   return (
@@ -6246,7 +6338,7 @@ function Dashboard({ session }) {
           <div style={{ padding: "10px 16px", borderTop: "1px solid rgba(255,255,255,0.12)" }}>
             <div className="ucc-tiny" style={{ color: "#AEB6C4", marginBottom: 6, wordBreak: "break-all" }}>{session.user.email}</div>
             <button className="ucc-btn ghost" style={{ color: "#EDEFF3", width: "100%", justifyContent: "flex-start" }}
-              onClick={() => supabase.auth.signOut()}>
+              onClick={async () => { await personal.flush(); if (!personal.isDirty()) supabase.auth.signOut(); }}>
               <LogOut size={14} /> Sign out
             </button>
           </div>

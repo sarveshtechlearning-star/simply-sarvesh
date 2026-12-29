@@ -65,6 +65,21 @@ summary will do.
   resolved in client-side JS, not SQL joins. The Syllabus tracker is the
   hierarchy anchor (Subject → Topic → Subtopic → Micro Topic, each row with
   a stable `id`).
+- **Personal days are the one thing NOT in `kv_store`** (Dec 29, 2026):
+  the daily minimum ("Read for 15 minutes"), Hard day and the Diary live in
+  `planner_days` (`user_id`, `day`, `data jsonb`; see
+  `supabase/migrations/`), one row per day, own-rows-only RLS. Kept apart so
+  diary text never loads or saves with the trackers. UI and
+  `usePersonalDays` are in `src/personal.jsx`; its write queue is
+  `src/saver.js` (one write per day in flight, latest value wins, failed
+  writes are kept for retry). `change()` ignores edits until loading has
+  succeeded, because saving over an unread day would erase it — keep that.
+  No AI feature reads the diary; don't add one without asking Sarvesh. It is
+  in the JSON export, but not in the Excel export, Weekly Review's email
+  text, Search, or either `DangerZone` reset. The daily minimum is separate
+  from the study streak and missed-days widgets.
+- **This repo is public: never commit Sarvesh's personal timetable, plans or
+  diary text**, including in tests, docs, commit messages and PRs.
 - **`updateSlice` (in `useDB`) serializes its Supabase writes per storage
   key — this is app-wide, not planner-specific, so read this before
   touching persistence anywhere.** Fixed Sep 18, 2026, after several
@@ -367,6 +382,15 @@ summary will do.
   (`WeeklyReviewTab`) are journal-based to match: "Logged" counts blocks
   with non-empty `journal` text, "Skipped" counts `block.skipped`, and the
   per-day list shows each block's real start/end via `computePlanTimes`.
+- **Areas, tick-off and usual days** (Dec 29, 2026, at Sarvesh's request): a
+  block may carry `area` (`personal`/`work`/`upsc`, see `AREAS` in
+  `src/routine.js`; absent on older blocks) and `done` (boolean). `done` is a
+  plain checkbox, not a return of the old status vocabulary, and Weekly
+  Review's "Logged" still counts `journal` only. "Save as my usual day"
+  stores the day's timetable per day type in `db.usualDays`; "Add my usual
+  day" copies it into an EMPTY plan on click. Nothing is auto-populated.
+  Reorder arrows are hidden while an area filter is on, since neighbours may
+  be hidden.
 - **The confirm/finalize flow itself**: `initDayPlan` returns `blocks: []`
   plus `dayConfirmed: false, finalized: false` — nothing is auto-populated
   going forward. (1) Enter wake time + day type, click Confirm
@@ -1217,10 +1241,10 @@ present in `App.jsx` before inventing new ones.
 
 ## 10. Testing and validation
 
-As of this writing, the repository has **no test suite, linter, or CI/CD
-configuration** — only `npm run dev`, `npm run build`, and `npm run
-preview` (see `package.json`). Validate changes with `npm run build` at
-minimum, plus manual/logical review of the affected feature. Do not claim
+The repository has **no linter or CI/CD configuration**. `npm test` (Node's
+built-in runner, no dependency) covers only `src/routine.js` and
+`src/saver.js`; `App.jsx` has no tests. Validate changes with `npm test` and
+`npm run build` at minimum, plus manual/logical review of the affected feature. Do not claim
 a change was "tested" if it wasn't. If a test/lint setup is added later,
 this section must be updated to reflect it, and agents should use it.
 
@@ -1471,3 +1495,8 @@ above._
   (contrast with the wake-time lock's pencil unlock in Section 4) — if
   Sarvesh wants one later, treat that as a separate ask rather than
   assuming it's needed now.
+
+_Dec 29, 2026: Sarvesh asked on a Tuesday to add the personal planner and
+diary to this app instead of building a separate one. Built on a branch and
+left unmerged, with the Sunday-only rule above flagged, so that when it goes
+live is Sarvesh's decision._
