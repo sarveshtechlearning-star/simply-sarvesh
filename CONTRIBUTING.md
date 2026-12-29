@@ -1,4 +1,4 @@
-# Contributing to UPSC 2027 Command Center
+# Contributing to Simply Sarvesh
 
 Thanks for contributing. This document covers the developer workflow. For
 what the app is and basic setup, see [README.md](./README.md). For AI

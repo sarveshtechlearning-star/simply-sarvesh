@@ -101,7 +101,7 @@ summary will do.
   prefix. Sign-ups are open, so keep the owner check: without it anyone could
   spend the AI credit. `npm run dev` does not serve `/api`.
 - **Name and sections (Dec 29, 2026, at Sarvesh's request)**: the app is
-  called Simply Sarvesh (`APP_NAME` in `src/shell.jsx`, and the title in
+  called Simply Sarvesh (`APP_NAME` in `src/appName.js`, and the title in
   `index.html`). Each `TABS` entry has a `section`: `personal` (Diary,
   Book Journal, Health),
   `work` (Office Tasks, Tech Roadmap, Tech Learning), `upsc` (every other tracker, Dashboard, Search, Weekly
@@ -110,10 +110,10 @@ summary will do.
   shows a sidebar with the open section expanded; phones show a bottom bar of
   sections plus a scrolling row of pages. Change pages through `go()`, which
   remembers the last page per section. Page ids and storage keys did not
-  change. **Google Drive folder names keep the older app names on purpose**
-  (UPSC 2027 Command Center, and Triveni for Tech Learning notes):
-  `findOrCreateDriveFolder` finds folders by name, so renaming them would
-  start new, empty ones.
+  change. **Renaming the app**: change `APP_NAME` and add
+  the previous name to `OLD_APP_NAMES` (`src/appName.js`), and the title in
+  `index.html`. Existing Drive folders are found under old names and renamed
+  once, by saved id, at the next upload (`renameOldDriveFolders`).
 - **Work section (Dec 29, 2026, at Sarvesh's request)**: Tech Learning is the
   renamed AI Learning (`TechLearningTab`). Its page id and storage key are
   still `aiLearning`, so older entries stay; don't rename the key. Where this

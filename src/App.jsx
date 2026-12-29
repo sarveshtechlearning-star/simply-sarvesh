@@ -3,7 +3,8 @@ import * as XLSX from "xlsx";
 import { supabase } from "./supabaseClient.js";
 import { AREAS, averageOf, dayCounts, DIARY_FIELDS, fromTemplate, toTemplate } from "./routine.js";
 import { DailyMinimum, DayHero, DiaryTab, MorningIntention, usePersonalDays, WeekKept } from "./personal.jsx";
-import { APP_NAME, APP_TAGLINE, BrandMark, SectionHeader } from "./shell.jsx";
+import { APP_TAGLINE, BrandMark, SectionHeader } from "./shell.jsx";
+import { APP_NAME, currentFolderName, OLD_APP_NAMES } from "./appName.js";
 import {
   Home, BookOpen, Layers, FileText, Library, BookMarked, Languages,
   Newspaper, PenTool, Brain, Search as SearchIcon, BarChart3,
@@ -946,17 +947,18 @@ function downloadBlob(content, filename, mime) {
    VITE_GOOGLE_CLIENT_ID (a public OAuth Web Client ID, not a secret) from
    a Google Cloud project with the Drive API enabled — see README.
    ============================================================ */
+const driveName = what => `${APP_NAME} - ${what}`;
 const DRIVE_FOLDER_NAMES = {
-  singlePager: "UPSC 2027 Command Center - Single Pagers",
-  answerWriting: "UPSC 2027 Command Center - GS Answer Writing",
-  topperCopies: "UPSC 2027 Command Center - Topper Copies",
-  tamilWriting: "UPSC 2027 Command Center - Tamil Literature Writing",
-  tamilReading: "UPSC 2027 Command Center - Tamil Literature Reading",
-  classes: "UPSC 2027 Command Center - Class Notes",
-  currentAffairs: "UPSC 2027 Command Center - Current Affairs",
-  ncert: "UPSC 2027 Command Center - NCERT",
-  standardBooks: "UPSC 2027 Command Center - Standard Books",
-  aiLearning: "Triveni - Tech Learning Notes",
+  singlePager: driveName("Single Pagers"),
+  answerWriting: driveName("GS Answer Writing"),
+  topperCopies: driveName("Topper Copies"),
+  tamilWriting: driveName("Tamil Literature Writing"),
+  tamilReading: driveName("Tamil Literature Reading"),
+  classes: driveName("Class Notes"),
+  currentAffairs: driveName("Current Affairs"),
+  ncert: driveName("NCERT"),
+  standardBooks: driveName("Standard Books"),
+  aiLearning: driveName("Tech Learning Notes"),
 };
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
@@ -1030,20 +1032,49 @@ async function driveFetch(url, accessToken, options = {}) {
 // ensureDriveFolder's normal (cache-first) path and by uploadDriveFile's
 // 404 retry, which already knows the cached id is bad and needs to bypass
 // it rather than being handed the same stale id back.
+function renameDriveFolder(accessToken, id, name) {
+  return driveFetch(`https://www.googleapis.com/drive/v3/files/${id}?fields=id`, accessToken, {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }),
+  });
+}
 async function findOrCreateDriveFolder(accessToken, folderName) {
-  const q = encodeURIComponent(`name='${folderName}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-  const searchRes = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, accessToken);
-  const searchData = await searchRes.json();
-  let folderId = searchData.files && searchData.files[0] && searchData.files[0].id;
-  if (!folderId) {
-    const createRes = await driveFetch("https://www.googleapis.com/drive/v3/files?fields=id", accessToken, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: folderName, mimeType: "application/vnd.google-apps.folder" }),
-    });
-    folderId = (await createRes.json()).id;
+  // A folder made under one of the app's older names is the same folder.
+  for (const name of [folderName, ...OLD_APP_NAMES.map(old => folderName.replace(APP_NAME, old))]) {
+    const q = encodeURIComponent(`name='${name}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+    const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, accessToken);
+    const found = (await res.json()).files?.[0];
+    if (found) {
+      if (name !== folderName) await renameDriveFolder(accessToken, found.id, folderName).catch(() => {}); // the name is cosmetic
+      return found.id;
+    }
   }
-  return folderId;
+  const createRes = await driveFetch("https://www.googleapis.com/drive/v3/files?fields=id", accessToken, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: folderName, mimeType: "application/vnd.google-apps.folder" }),
+  });
+  return (await createRes.json()).id;
+}
+
+// After the app is renamed, renames its existing Drive folders to match, once,
+// the next time Drive is used for an upload. Folders are reached by saved id,
+// so files and links are unaffected. One you renamed yourself is left alone.
+// Never blocks an upload; anything that fails is tried again next time.
+async function renameOldDriveFolders(accessToken, db, updateSlice) {
+  const { settings } = db;
+  if (settings.driveFoldersNamedFor === APP_NAME) return;
+  const ids = new Set([...Object.values(settings.driveFolders || {}), settings.driveFolderId, settings.driveArchiveRootFolderId].filter(Boolean));
+  let allDone = true;
+  for (const id of ids) {
+    try {
+      const { name } = await (await driveFetch(`https://www.googleapis.com/drive/v3/files/${id}?fields=name`, accessToken)).json();
+      const next = currentFolderName(name);
+      if (next !== name) await renameDriveFolder(accessToken, id, next);
+    } catch (err) {
+      if (!err.message.includes("(404)")) allDone = false; // 404: that folder was deleted in Drive
+    }
+  }
+  if (allDone) updateSlice("settings", prev => ({ ...prev, driveFoldersNamedFor: APP_NAME }));
 }
 
 async function ensureDriveFolder(accessToken, db, updateSlice, folderKey) {
@@ -1055,7 +1086,7 @@ async function ensureDriveFolder(accessToken, db, updateSlice, folderKey) {
   return folderId;
 }
 
-const ARCHIVE_ROOT_FOLDER_NAME = "UPSC 2027 Command Center - Archives";
+const ARCHIVE_ROOT_FOLDER_NAME = driveName("Archives");
 // One shared top-level "Archives" folder, found/created once and cached
 // like ensureDriveFolder's per-tracker folders — every reset's dated
 // subfolder lives inside this, rather than each reset creating its own
@@ -1063,18 +1094,7 @@ const ARCHIVE_ROOT_FOLDER_NAME = "UPSC 2027 Command Center - Archives";
 async function ensureArchiveRootFolder(accessToken, db, updateSlice) {
   const existingId = db.settings.driveArchiveRootFolderId;
   if (existingId) return existingId;
-  const q = encodeURIComponent(`name='${ARCHIVE_ROOT_FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-  const searchRes = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, accessToken);
-  const searchData = await searchRes.json();
-  let folderId = searchData.files && searchData.files[0] && searchData.files[0].id;
-  if (!folderId) {
-    const createRes = await driveFetch("https://www.googleapis.com/drive/v3/files?fields=id", accessToken, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: ARCHIVE_ROOT_FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" }),
-    });
-    folderId = (await createRes.json()).id;
-  }
+  const folderId = await findOrCreateDriveFolder(accessToken, ARCHIVE_ROOT_FOLDER_NAME);
   updateSlice("settings", prev => ({ ...prev, driveArchiveRootFolderId: folderId }));
   return folderId;
 }
@@ -1149,6 +1169,7 @@ async function uploadDriveFile(db, updateSlice, folderKey, existingFileId, file,
   if (file.type && file.type !== "application/pdf") throw new Error("Please choose a PDF file.");
   const accessToken = await getDriveAccessToken();
   const folderId = await ensureDriveFolder(accessToken, db, updateSlice, folderKey);
+  renameOldDriveFolders(accessToken, db, updateSlice); // not awaited, so the upload never waits for it
   const boundary = "uccdrive" + uid();
   const finalName = desiredName || file.name;
   async function attempt(targetFolderId) {
@@ -6069,7 +6090,7 @@ function downloadImportTemplate(targetKey) {
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.aoa_to_sheet([headerRow]);
   XLSX.utils.book_append_sheet(wb, ws, cfg.label.slice(0, 31));
-  XLSX.writeFile(wb, `upsc-2027-${targetKey}-template.xlsx`);
+  XLSX.writeFile(wb, `simply-sarvesh-${targetKey}-template.xlsx`);
 }
 
 function ImportExportTab({ db, updateSlice, personal }) {
@@ -6172,14 +6193,14 @@ function ImportExportTab({ db, updateSlice, personal }) {
       const ws = XLSX.utils.json_to_sheet(clean.length ? clean : [{}]);
       XLSX.utils.book_append_sheet(wb, ws, k.slice(0, 31));
     });
-    XLSX.writeFile(wb, "upsc-2027-export.xlsx");
+    XLSX.writeFile(wb, "simply-sarvesh-export.xlsx");
   }
   function exportJSON() {
     const personalDays = Object.fromEntries(Object.entries(personal.days).map(([d, { sealed, ...rest }]) => {
       if (!personal.unlocked) DIARY_FIELDS.forEach(([k]) => delete rest[k]);
       return [d, rest];
     }));
-    downloadBlob(JSON.stringify({ ...db, personalDays }, null, 2), "upsc-2027-export.json", "application/json");
+    downloadBlob(JSON.stringify({ ...db, personalDays }, null, 2), "simply-sarvesh-export.json", "application/json");
   }
 
   return (
