@@ -1,9 +1,10 @@
-# Triveni
+# Simply Sarvesh
 
 A personal productivity app with three sections, Personal (diary,
 book journal, health), Work (office
 tasks, tech roadmap, tech learning) and UPSC, plus a shared Today page, Import/Export and Settings.
-Formerly "UPSC 2027 Command Center"; the repository keeps that name.
+Formerly "Triveni", and before that "UPSC 2027 Command Center"; the
+repository keeps that name.
 
 The UPSC section is a UPSC 2027 preparation tracker: dashboard, class
 tracker, reading tracker, syllabus, single pagers, NCERT, standard books,

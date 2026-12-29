@@ -1,9 +1,9 @@
 import React from "react";
 
 // The one place the app's name lives in code (index.html repeats it for the
-// browser tab). Google Drive folder names keep the old name on purpose: the
+// browser tab). Google Drive folder names keep the older names on purpose: the
 // app finds existing folders by it.
-export const APP_NAME = "Triveni";
+export const APP_NAME = "Simply Sarvesh";
 export const APP_TAGLINE = "Personal, work and UPSC, in one flow";
 
 // Three streams meeting in one: Personal, Work, UPSC.

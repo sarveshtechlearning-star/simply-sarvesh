@@ -50,7 +50,7 @@ const CSS = `
     display:flex; flex-direction:column; position:sticky; top:0; height:100vh;
   }
   .ucc-nav-brand{display:flex; align-items:center; gap:11px; padding:22px 20px 20px;}
-  .ucc-nav-brand h1{font-size:23px; font-weight:600; margin:0; line-height:1;}
+  .ucc-nav-brand h1{font-size:19px; white-space:nowrap; font-weight:600; margin:0; line-height:1;}
   .ucc-nav-list{list-style:none; margin:0; padding:0 12px 12px; overflow-y:auto; flex:1;}
   .ucc-nav-list ul{list-style:none; margin:2px 0 10px 20px; padding:0 0 0 10px; border-left:2px solid rgba(255,255,255,.18);}
   .ucc-nav button{
