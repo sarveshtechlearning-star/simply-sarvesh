@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addMonths, financeSummary, rupees } from "../src/finance.js";
+import { addMonths, emiFor, financeSummary, loanSchedule, rupees } from "../src/finance.js";
 
 const empty = { expenses: [], weddingExpenses: [], savings: [], loans: [], emergencyFund: [], financePlan: {} };
 
@@ -34,4 +34,28 @@ test("the dashboard adds up every tab", () => {
   assert.deepEqual(s.goals, { count: 1, saved: 3000, target: 8000 });
   // A usual month is the finished months (900, 1100), not half of December.
   assert.deepEqual([s.need, s.monthsCovered, s.emergencyTarget], [1500, 2, 6000]);
+});
+
+test("a loan's EMI, balance and interest are calculated", () => {
+  // Known case: 1,00,000 at 12% a year for 12 months has an EMI of 8,884.88.
+  const loan = { borrowed: "100000", rate: "12", months: "12", startDate: "2026-01-31" };
+  assert.equal(emiFor(loan).toFixed(2), "8884.88");
+  const s = loanSchedule(loan, "2026-02-28"); // the 31st falls on the 28th in February
+  assert.deepEqual([s.paid, s.balances[1].toFixed(2), s.outstanding.toFixed(2)], [2, "92115.12", "84151.39"]);
+  assert.ok(Math.abs(s.principalPaid + s.interestPaid - 2 * s.emi) < 0.01);
+  assert.ok(Math.abs(s.years.reduce((t, y) => t + y.principal, 0) - 100000) < 0.01);
+  assert.deepEqual([s.endDate, s.years.length], ["2026-12-31", 1]);
+  assert.deepEqual([loanSchedule(loan, "2026-01-30").paid, loanSchedule(loan, "2025-06-01").paid, loanSchedule(loan, "2030-01-01").outstanding], [0, 0, 0]);
+});
+test("a no-cost EMI works, and missing details give no made-up answer", () => {
+  assert.equal(emiFor({ borrowed: "12000", rate: "0", months: "12" }), 1000);
+  assert.equal(emiFor({ borrowed: "12000", rate: "", months: "12" }), null);
+  assert.equal(loanSchedule({ borrowed: "12000", rate: "0", months: "12", startDate: "" }, "2026-12-29"), null);
+});
+test("loan totals use the calculation, then typed figures, and drop finished loans", () => {
+  const loans = [
+    { borrowed: "12000", rate: "0", months: "12", startDate: "2026-12-01", emi: "9", outstanding: "9", status: "Open" },
+    { borrowed: "12000", rate: "0", months: "12", startDate: "2020-01-01", status: "Open" }, { emi: "500", outstanding: "3000", status: "Open" },
+  ];
+  assert.deepEqual(financeSummary({ ...empty, loans }, "2026-12-29").loans, { count: 2, outstanding: 14000, emi: 1500 });
 });
