@@ -114,6 +114,10 @@ summary will do.
   the previous name to `OLD_APP_NAMES` (`src/appName.js`), and the title in
   `index.html`. Existing Drive folders are found under old names and renamed
   once, by saved id, at the next upload (`renameOldDriveFolders`).
+- **Logo (Dec 29, 2026, at Sarvesh's request; he does not want an "S")**: a
+  briefcase with a heart on an open book, for Work, Personal and UPSC. Drawn
+  in `BrandMark` (`src/shell.jsx`), `public/logo.svg` (browser tab) and
+  `public/apple-touch-icon.png` (phone home screen, 180px, square corners).
 - **Work section (Dec 29, 2026, at Sarvesh's request)**: Tech Learning is the
   renamed AI Learning (`TechLearningTab`). Its page id and storage key are
   still `aiLearning`, so older entries stay; don't rename the key. Where this

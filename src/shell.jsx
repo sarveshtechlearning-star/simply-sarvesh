@@ -2,13 +2,16 @@ import React from "react";
 
 export const APP_TAGLINE = "Personal, work and UPSC, in one flow";
 
-// Three streams meeting in one: Personal, Work, UPSC.
-export function BrandMark({ size = 34 }) {
+// One mark for the three sections: a briefcase (Work) with a heart (Personal),
+// resting on an open book (UPSC). public/logo.svg is the same drawing on its
+// dark tile, for the browser tab; keep the two in step.
+export function BrandMark({ size = 36 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" strokeWidth="5" strokeLinecap="round" aria-hidden="true">
-      <path d="M8 7C8 22 24 20 24 33" stroke="#f08bb4" />
-      <path d="M40 7C40 22 24 20 24 33" stroke="#ffc05c" />
-      <path d="M24 7V42" stroke="#8fb4ff" />
+    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
+      <path d="M18 13V10a3.5 3.5 0 0 1 3.5-3.5h5A3.5 3.5 0 0 1 30 10v3" fill="none" stroke="#8fb4ff" strokeWidth="3.2" />
+      <rect x="8" y="12" width="32" height="18.5" rx="5" fill="#8fb4ff" />
+      <path transform="translate(24 21.4)" d="M0 6.3C-5.2 2.7-7.3-.2-7.3-2.9-7.3-5.2-5.7-6.7-3.7-6.7-2.1-6.7-.7-5.9 0-4.5.7-5.9 2.1-6.7 3.7-6.7 5.7-6.7 7.3-5.2 7.3-2.9 7.3-.2 5.2 2.7 0 6.3Z" fill="#b3265f" />
+      <path d="M4 33.2C11 32 18.5 33 24 37.2 29.5 33 37 32 44 33.2V39.5C37 38.3 29.5 39.3 24 43.5 18.5 39.3 11 38.3 4 39.5Z" fill="#ffc05c" />
     </svg>
   );
 }
