@@ -103,7 +103,7 @@ summary will do.
 - **Name and sections (Dec 29, 2026, at Sarvesh's request)**: the app is
   called Simply Sarvesh (`APP_NAME` in `src/appName.js`, and the title in
   `index.html`). Each `TABS` entry has a `section`: `personal` (Diary,
-  Book Journal, Health),
+  Book Journal, Health, Finance),
   `work` (Office Tasks, Tech Roadmap, Tech Learning), `upsc` (every other tracker, Dashboard, Search, Weekly
   Review), or none of the three: `today`, and `app` for Import/Export and
   Settings. A new page only needs a `TABS` entry and its `body` line. Desktop
@@ -153,6 +153,16 @@ summary will do.
   time is a Health column, not its own page. They are left out of Search,
   Weekly Review and the study streak. Unlike the diary they are not encrypted.
   Health entries are as private as diary text: never commit any.
+- **Finance (Dec 29, 2026, at Sarvesh's request)**: `src/finance.jsx`, one
+  page with its own sub-tabs: Dashboard, Monthly Expenses, Wedding Expenses,
+  Savings, Loans, Emergency Fund. Stored as `expenses`, `weddingExpenses`,
+  `savings`, `loans`, `emergencyFund` (arrays) and `financePlan` (budgets and
+  goals). Every total comes from `src/finance.js`, is worked out on the fly and
+  is never stored; add new sums there with a test. EMIs, wedding costs and the
+  emergency fund each live in one tab only, so nothing counts twice. Left out
+  of Search, Weekly Review and the study streak, and not encrypted. **Never
+  commit his real amounts.** `GenericTracker` gained `hideReorder` (rows shown
+  are a filtered set) and columns gained `inputWidth`.
 - **This repo is public: never commit Sarvesh's personal timetable, plans or
   diary text**, including in tests, docs, commit messages and PRs.
 - **`updateSlice` (in `useDB`) serializes its Supabase writes per storage
@@ -1303,7 +1313,7 @@ present in `App.jsx` before inventing new ones.
 ## 10. Testing and validation
 
 The repository has **no linter or CI/CD configuration**. `npm test` (Node's
-built-in runner, no dependency) covers only `src/routine.js`,
+built-in runner, no dependency) covers only `src/routine.js`, `src/finance.js`, `src/appName.js`,
 `src/saver.js`, `src/diaryLock.js` and `api/read-diary.js` (with the AI call faked); `App.jsx` has no tests. Validate changes with `npm test` and
 `npm run build` at minimum, plus manual/logical review of the affected feature. Do not claim
 a change was "tested" if it wasn't. If a test/lint setup is added later,

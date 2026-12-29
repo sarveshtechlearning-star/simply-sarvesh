@@ -4,6 +4,7 @@ import { supabase } from "./supabaseClient.js";
 import { AREAS, averageOf, dayCounts, DIARY_FIELDS, fromTemplate, toTemplate } from "./routine.js";
 import { DailyMinimum, DayHero, DiaryTab, MorningIntention, usePersonalDays, WeekKept } from "./personal.jsx";
 import { APP_TAGLINE, BrandMark, SectionHeader } from "./shell.jsx";
+import { FinanceTab } from "./finance.jsx";
 import { APP_NAME, currentFolderName, OLD_APP_NAMES } from "./appName.js";
 import {
   Home, BookOpen, Layers, FileText, Library, BookMarked, Languages,
@@ -12,7 +13,7 @@ import {
   Plus, Trash2, History, Check, AlertTriangle, Clock, ChevronLeft,
   ChevronRight as ChevronRightIcon, X, LogOut, LayoutDashboard, Copy, Pencil, Lock, Flame, Target,
   CalendarPlus, SkipForward, ListChecks, ExternalLink, Frown, NotebookPen,
-  Heart, Briefcase, GraduationCap, MoreHorizontal, Milestone, Activity
+  Heart, Briefcase, GraduationCap, MoreHorizontal, Milestone, Activity, Wallet
 } from "lucide-react";
 
 /* ============================================================
@@ -314,6 +315,16 @@ const CSS = `
   .ucc-stat{border:1px solid var(--line); border-radius:14px; padding:13px 15px; background:var(--surface);}
   .ucc-stat .n{font-size:26px; font-weight:600; color:var(--accent);}
   .ucc-stat .l{font-size:13px; color:var(--ink-muted); margin-top:1px;}
+  .ucc-moneygrid{grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); margin-bottom:18px;}
+  .ucc-moneycols{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr)); gap:0 18px; align-items:start;}
+  .ucc-bars{list-style:none; margin:0; padding:0; display:grid; gap:9px;}
+  .ucc-bars li{display:grid; grid-template-columns:96px minmax(0,1fr) 92px; gap:10px; align-items:center; font-size:14px;}
+  .ucc-bars i{display:block; height:14px;} .ucc-bars b{display:block; height:100%; border-radius:0 4px 4px 0; background:var(--accent);}
+  .ucc-bars .v{text-align:right; font-variant-numeric:tabular-nums;}
+  .ucc-meter i{display:block; height:12px; border-radius:6px; background:var(--grey-soft); overflow:hidden;}
+  .ucc-meter b{display:block; height:100%; border-radius:6px; background:var(--accent);} .ucc-meter b.over{background:var(--red);}
+  .ucc-meter p{margin:9px 0 10px; font-size:14.5px;}
+  .ucc-planinput{display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:14px;} .ucc-planinput input{width:130px;}
   .ucc-histrow{background:#faf8fd; font-size:12.5px; color:var(--ink-muted);}
   .ucc-histrow td{padding:6px 8px 10px 8px;}
   .ucc-subtabs, .ucc-sections{display:none;}
@@ -520,6 +531,7 @@ const STORAGE_KEYS = [
   "settings", "syllabus", "classes", "reading", "singlePager", "ncert", "standardBooks",
   "tamilReading", "tamilWriting", "currentAffairs", "answerWriting", "topperCopies", "aiLearning",
   "bookJournal", "healthLog",
+  "expenses", "weddingExpenses", "savings", "loans", "emergencyFund", "financePlan",
   "dailyPlans", "dailyReviews", "weeklyReviews", "weeklyPlanner", "usualDays"
 ];
 
@@ -538,6 +550,7 @@ function defaultDB() {
     classes: [], reading: [], singlePager: [], ncert: [], standardBooks: [],
     tamilReading: [], tamilWriting: [], currentAffairs: [], answerWriting: [], topperCopies: [], aiLearning: [],
     bookJournal: [], healthLog: [],
+    expenses: [], weddingExpenses: [], savings: [], loans: [], emergencyFund: [], financePlan: {},
     dailyPlans: {}, dailyReviews: {}, weeklyReviews: {},
     // { [weekStartISO_Monday]: { tasks: [{ id, text, status }] } } — status is
     // "pending" | "completed" | "skipped"; "incomplete" is never stored, only
@@ -1850,7 +1863,7 @@ function IconBtn({ icon: Icon, onClick, title, danger, disabled }) {
 /* ============================================================
    GENERIC TRACKER TABLE
    ============================================================ */
-function GenericTracker({ records, setRecords, columns, newRecord, emptyMessage, dense, datalists, confirmRemove, completionRequiresUpload, quickAddLabel, quickAddOrder }) {
+function GenericTracker({ records, setRecords, columns, newRecord, emptyMessage, dense, datalists, confirmRemove, completionRequiresUpload, quickAddLabel, quickAddOrder, hideReorder }) {
   const [expanded, setExpanded] = useState(() => new Set());
   const [filters, setFilters] = useState({});
   const [page, setPage] = useState(0);
@@ -2037,7 +2050,7 @@ function GenericTracker({ records, setRecords, columns, newRecord, emptyMessage,
     ) : col.type === "date" ? (
       <input type="date" className="ucc-input ucc-mono" value={rec[col.key] || ""} onChange={e => onChange(e.target.value)} />
     ) : col.type === "number" ? (
-      <input type="number" className="ucc-input ucc-mono" value={rec[col.key] ?? ""} onChange={e => onChange(e.target.value)} style={{ width: 70 }} />
+      <input type="number" className="ucc-input ucc-mono" value={rec[col.key] ?? ""} onChange={e => onChange(e.target.value)} style={{ width: col.inputWidth || 70 }} />
     ) : col.type === "textarea" ? (
       <textarea className="ucc-textarea" value={rec[col.key] || ""} onChange={e => onChange(e.target.value)} rows={dense ? 1 : 2} />
     ) : col.type === "select" ? (
@@ -2130,11 +2143,11 @@ function GenericTracker({ records, setRecords, columns, newRecord, emptyMessage,
           {hasActiveFilters && (
             <button type="button" className="ucc-btn ghost" style={{ padding: "2px 8px" }} onClick={() => { setFilters({}); setPage(0); }}><X size={11} /> Clear filters</button>
           )}
-          <button type="button" className="ucc-btn ghost" style={{ padding: "2px 8px" }} disabled={hasActiveFilters}
+          {!hideReorder && <button type="button" className="ucc-btn ghost" style={{ padding: "2px 8px" }} disabled={hasActiveFilters}
             title={hasActiveFilters ? "Clear filters first to reorder rows" : (reorderMode ? "Finish reordering" : "Reorder rows with the up/down arrows")}
             onClick={() => setReorderMode(m => !m)}>
             {reorderMode ? <Check size={11} /> : <><ChevronUp size={11} /><ChevronDown size={11} /></>} {reorderMode ? "Done" : "Reorder"}
-          </button>
+          </button>}
         </div>
       </div>
       <table className="ucc-table">
@@ -5793,13 +5806,16 @@ const CLEARABLE_DATA_KEYS = {
   syllabus: [], classes: [], reading: [], singlePager: [], ncert: [], standardBooks: [],
   tamilReading: [], tamilWriting: [], currentAffairs: [], answerWriting: [], topperCopies: [], aiLearning: [],
     bookJournal: [], healthLog: [],
+    expenses: [], weddingExpenses: [], savings: [], loans: [], emergencyFund: [], financePlan: {},
   dailyPlans: {}, dailyReviews: {}, weeklyReviews: {}, weeklyPlanner: {}, usualDays: {},
 };
 const RESETTABLE_SECTION_LABELS = {
   syllabus: "Syllabus", classes: "Classes", reading: "Topic Completion", singlePager: "Single Pager",
   ncert: "NCERT", standardBooks: "Standard Books", tamilReading: "Tamil Literature Reading",
   tamilWriting: "Tamil Literature Writing", currentAffairs: "Current Affairs", answerWriting: "GS Answer Writing",
-  topperCopies: "Topper Copies", aiLearning: "Tech Learning", bookJournal: "Book Journal", healthLog: "Health", dailyPlans: "Daily Plans", dailyReviews: "End-of-day reviews", weeklyReviews: "Weekly reviews",
+  topperCopies: "Topper Copies", aiLearning: "Tech Learning", bookJournal: "Book Journal", healthLog: "Health",
+  expenses: "Finance: Monthly expenses", weddingExpenses: "Finance: Wedding expenses", savings: "Finance: Savings", loans: "Finance: Loans",
+  emergencyFund: "Finance: Emergency fund", financePlan: "Finance: Budgets and goals", dailyPlans: "Daily Plans", dailyReviews: "End-of-day reviews", weeklyReviews: "Weekly reviews",
   weeklyPlanner: "Weekly Planner", usualDays: "Usual days",
 };
 // Only Syllabus needs its own extra warning in the section-wise reset:
@@ -5928,7 +5944,7 @@ function DangerZone({ db, updateSlice }) {
         <div style={{ border: "1px solid var(--red)", background: "var(--red-soft)", borderRadius: 8, padding: 12 }}>
           <p className="ucc-tiny">
             This permanently clears <strong>Syllabus, Classes, Reading, Single Pager, NCERT, Standard Books,
-            Tamil Literature Reading &amp; Writing, Current Affairs, GS Answer Writing, Tech Learning, Book Journal, Health, all Daily
+            Tamil Literature Reading &amp; Writing, Current Affairs, GS Answer Writing, Tech Learning, Book Journal, Health, Finance, all Daily
             Plans, End-of-day reviews, and Weekly reviews.</strong> Your Settings (subjects, wake time, slot
             template) are kept exactly as configured. This cannot be undone. Every tracker's Drive folder is
             archived first — moved into a fresh dated folder under a shared "{ARCHIVE_ROOT_FOLDER_NAME}" folder in
@@ -6065,6 +6081,31 @@ const IMPORT_TARGETS = {
     aliases: { date: ["date"], sleep: ["sleep", "sleep (hours)"], exercise: ["exercise"], exerciseMinutes: ["exercise (min)"], screenTime: ["screen time", "screen time (hours)"], energy: ["energy"], notes: ["notes"] },
     dupKey: r => normKey(r.date),
   },
+  expenses: {
+    label: "Monthly Expenses", fields: ["date", "what", "category", "amount", "notes"],
+    aliases: { date: ["date"], what: ["spent on", "what", "description"], category: ["category"], amount: ["amount", "amount (₹)"], notes: ["notes"] },
+    dupKey: r => normKey(r.date, r.what, r.amount),
+  },
+  weddingExpenses: {
+    label: "Wedding Expenses", fields: ["item", "category", "paidTo", "estimated", "paid", "dueDate", "notes"],
+    aliases: { item: ["item"], category: ["category"], paidTo: ["paid to", "vendor"], estimated: ["estimate", "estimate (₹)"], paid: ["paid", "paid (₹)"], dueDate: ["next payment", "due date"], notes: ["notes"] },
+    dupKey: r => normKey(r.item, r.paidTo),
+  },
+  savings: {
+    label: "Savings", fields: ["name", "kind", "amount", "monthly", "target", "updated", "notes"],
+    aliases: { name: ["name"], kind: ["type"], amount: ["worth now", "amount", "amount (₹)"], monthly: ["each month (₹)", "each month"], target: ["goal (₹)", "goal"], updated: ["updated on"], notes: ["notes"] },
+    dupKey: r => normKey(r.name, r.kind),
+  },
+  loans: {
+    label: "Loans", fields: ["lender", "borrowed", "outstanding", "emi", "rate", "emiDay", "endDate", "status", "notes"],
+    aliases: { lender: ["loan", "lender"], borrowed: ["borrowed (₹)", "borrowed"], outstanding: ["still owed (₹)", "still owed", "outstanding"], emi: ["emi (₹)", "emi"], rate: ["interest (%)", "interest"], emiDay: ["emi day"], endDate: ["ends on"], status: ["status"], notes: ["notes"] },
+    dupKey: r => normKey(r.lender, r.borrowed),
+  },
+  emergencyFund: {
+    label: "Emergency Fund", fields: ["date", "direction", "amount", "place", "notes"],
+    aliases: { date: ["date"], direction: ["in or out"], amount: ["amount", "amount (₹)"], place: ["kept in"], notes: ["notes"] },
+    dupKey: r => normKey(r.date, r.direction, r.amount),
+  },
 };
 
 const IMPORT_FIELD_LABELS = {
@@ -6080,6 +6121,9 @@ const IMPORT_FIELD_LABELS = {
   selfScore: "Self Score", improvementNotes: "Improvement Notes", observations: "Observations",
   author: "Author", started: "Started", finished: "Finished", rating: "Rating (of 5)", takeaways: "What I took from it",
   sleep: "Sleep (hours)", exercise: "Exercise", exerciseMinutes: "Exercise (min)", screenTime: "Screen time (hours)", energy: "Energy",
+  what: "Spent on", category: "Category", amount: "Amount (₹)", item: "Item", paidTo: "Paid to", estimated: "Estimate (₹)", paid: "Paid (₹)", dueDate: "Next payment",
+  name: "Name", kind: "Type", monthly: "Each month (₹)", target: "Goal (₹)", updated: "Updated on", lender: "Loan", borrowed: "Borrowed (₹)",
+  outstanding: "Still owed (₹)", emi: "EMI (₹)", rate: "Interest (%)", emiDay: "EMI day", endDate: "Ends on", direction: "In or out", place: "Kept in",
 };
 // A blank workbook with just the header row (friendly labels) for one
 // import target — lets someone fill it in offline in the exact shape the
@@ -6287,6 +6331,7 @@ const TABS = [
   { id: "diary", section: "personal", label: "Diary", icon: NotebookPen },
   { id: "bookJournal", section: "personal", label: "Book Journal", icon: BookOpen },
   { id: "health", section: "personal", label: "Health", icon: Activity },
+  { id: "finance", section: "personal", label: "Finance", icon: Wallet },
   { id: "officeTasks", section: "work", label: "Office Tasks", icon: ListChecks },
   { id: "techRoadmap", section: "work", label: "Tech Roadmap", icon: Milestone },
   { id: "aiLearning", section: "work", label: "Tech Learning", icon: Brain },
@@ -6351,6 +6396,7 @@ function Dashboard({ session }) {
   else if (tab === "diary") body = <DiaryTab personal={personal} dateISO={diaryDate} setDateISO={setDiaryDate} addDays={addDaysISO} formatDate={fmtDateLong} today={todayISO()} />;
   else if (tab === "bookJournal") body = <BookJournalTab db={db} updateSlice={updateSlice} />;
   else if (tab === "health") body = <HealthTab db={db} updateSlice={updateSlice} />;
+  else if (tab === "finance") body = <FinanceTab db={db} updateSlice={updateSlice} today={todayISO()} Tracker={GenericTracker} />;
   else if (tab === "dashboard") body = <DashboardTab db={db} />;
   else if (tab === "classes") body = <ClassesTab db={db} updateSlice={updateSlice} />;
   else if (tab === "reading") body = <ReadingTab db={db} updateSlice={updateSlice} />;
