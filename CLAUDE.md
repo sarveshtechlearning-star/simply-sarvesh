@@ -153,6 +153,12 @@ summary will do.
   time is a Health column, not its own page. They are left out of Search,
   Weekly Review and the study streak. Unlike the diary they are not encrypted.
   Health entries are as private as diary text: never commit any.
+- **Health is split in two (Dec 29, 2026, at Sarvesh's request)**: Physical
+  health and Mental health, each with Activities and Reports (`HealthTab`).
+  Physical activities is the original daily log, still `healthLog`; the others
+  are `mentalLog`, `physicalReports` and `mentalReports`. The two report keys
+  are also their Drive folder keys. Same rules as above: private, not
+  encrypted, and out of Search, Weekly Review and the streak.
 - **Finance (Dec 29, 2026, at Sarvesh's request)**: `src/finance.jsx`, one
   page with its own sub-tabs: Dashboard, Monthly Expenses, Wedding Expenses,
   Savings, Loans, Emergency Fund. Stored as `expenses`, `weddingExpenses`,
