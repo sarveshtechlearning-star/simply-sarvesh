@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { Camera, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { supabase } from "./supabaseClient.js";
 import { createSaver } from "./saver.js";
-import { DIARY_FIELDS, hasDiary, weekDates } from "./routine.js";
+import { addToDiary, DIARY_FIELDS, hasDiary, weekDates } from "./routine.js";
+import { MAX_PHOTOS, readDiaryPhotos } from "./diaryPhoto.js";
 
 /* Personal days: the daily minimum, "hard day" and the diary. Stored one row
    per day in `planner_days`, not in kv_store, so diary text never loads or
-   saves along with the study trackers. No AI feature reads this data. */
+   saves along with the study trackers. No AI feature reads this data; the one
+   AI step (readDiaryPhotos) only ever sees a photo you pick, never the diary. */
 export function usePersonalDays(userId) {
   const [days, setDays] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -64,7 +66,10 @@ export function usePersonalDays(userId) {
     saver.push(iso, next);
   }, [saver]);
 
-  return { days, failed, status, change, load, flush: saver.flushAll, isDirty: saver.isDirty };
+  // Latest saved-or-typed value, for work that finishes after an await.
+  const get = useCallback(iso => ref.current?.[iso] || {}, []);
+
+  return { days, failed, status, change, get, load, flush: saver.flushAll, isDirty: saver.isDirty };
 }
 
 function LoadState({ personal, what }) {
@@ -84,41 +89,127 @@ function SaveState({ personal }) {
   return <span className="ucc-tiny" role="status">{personal.status === "saving" ? "Saving…" : "Saved"}</span>;
 }
 
-export function DailyMinimum({ personal, dateISO, onSelectDate, onOpenDiary }) {
-  if (!personal.days) return <div className="ucc-card"><LoadState personal={personal} what="your daily minimum" /></div>;
-  const day = personal.days[dateISO] || {};
+const longDate = iso => {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+
+// The sun climbs as the day's tasks are ticked off.
+export function DayHero({ dateISO, isToday, kept, hard, done, total, onPrev, onNext }) {
+  const progress = hard ? +kept : total ? done / total : 0;
+  return (
+    <header className="ucc-hero">
+      <svg className="scene" viewBox="0 0 1000 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs><linearGradient id="ucc-sun" x2="0" y2="1"><stop stopColor="#fff3c4" /><stop offset="1" stopColor="#ffc05c" /></linearGradient></defs>
+        <g className="sun" style={{ transform: `translateY(${-90 * progress}px)` }}>
+          <circle cx="600" cy="225" r="78" fill="#ffd9a0" opacity=".3" /><circle cx="600" cy="225" r="50" fill="url(#ucc-sun)" />
+        </g>
+        <path d="M0 230Q170 165 330 215T640 200T1000 190V300H0Z" fill="#a8466f" />
+        <path d="M0 262Q220 200 450 250T1000 225V300H0Z" fill="#6d3268" />
+        <path d="M0 285Q300 240 560 278T1000 262V300H0Z" fill="#33214f" />
+      </svg>
+      <div className="text">
+        <div>
+          <h1>{longDate(dateISO).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</h1>
+          <p aria-live="polite">{kept && `${isToday ? "Today" : "This day"} is kept. `}{hard ? "Hard day: only the reading counts." : total ? `${done} of ${total} tasks done` : "Nothing planned yet"}</p>
+        </div>
+        <div className="ucc-flex">
+          <button onClick={onPrev} aria-label="Previous day"><ChevronLeft size={20} /></button>
+          <button onClick={onNext} aria-label="Next day"><ChevronRight size={20} /></button>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+export function DailyMinimum({ personal, dateISO }) {
+  if (!personal.days) return <div style={{ marginBottom: 20 }}><LoadState personal={personal} what="your daily minimum" /></div>;
+  const kept = !!personal.days[dateISO]?.kept;
+  return (
+    <div className="ucc-minimum">
+      <h3>Read for 15 minutes</h3>
+      <p>{kept ? "This day is kept, whatever else happens." : "This alone makes it a kept day."}</p>
+      <button className="ucc-btn" onClick={() => personal.change(dateISO, { kept: !kept })}>
+        {kept ? <><Check size={16} /> Done. Tap to undo</> : "I did it"}
+      </button>
+    </div>
+  );
+}
+
+export function WeekKept({ personal, dateISO, onSelectDate }) {
+  if (!personal.days) return null;
   const week = weekDates(dateISO);
   const kept = week.filter(d => personal.days[d]?.kept).length;
   return (
-    <div className="ucc-card ucc-minimum">
-      <div style={{ flex: "1 1 260px" }}>
-        <div className="ucc-display" style={{ fontSize: 19, fontWeight: 700 }}><BookOpen size={18} /> Read for 15 minutes</div>
-        <p style={{ margin: "4px 0 12px" }}>{day.kept ? "This day is kept, whatever else happens." : "This alone makes it a kept day."}</p>
-        <div className="ucc-flex wrap">
-          <button className="ucc-btn primary" aria-pressed={!!day.kept} onClick={() => personal.change(dateISO, { kept: !day.kept })}>
-            {day.kept ? <><Check size={14} /> Done. Tap to undo</> : "I did it"}
-          </button>
-          <button className="ucc-btn" aria-pressed={!!day.hard} onClick={() => personal.change(dateISO, { hard: !day.hard })}>
-            {day.hard ? "Show the full plan" : "Hard day"}
-          </button>
-          <button className="ucc-btn" onClick={onOpenDiary}>Open diary</button>
-          <SaveState personal={personal} />
-        </div>
+    <>
+      <h3>This week</h3>
+      <div className="ucc-week">
+        {week.map(d => {
+          const date = longDate(d), on = personal.days[d]?.kept;
+          return (
+            <button key={d} onClick={() => onSelectDate(d)} aria-current={d === dateISO ? "date" : undefined}
+              aria-label={`${date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}${on ? ", kept" : ""}`}>
+              <i className={on ? "kept" : ""}>{on ? "✓" : ""}</i>{date.toLocaleDateString(undefined, { weekday: "short" })}
+            </button>
+          );
+        })}
       </div>
-      <div style={{ flex: "0 1 300px" }}>
-        <div className="ucc-week">
-          {week.map(d => {
-            const [y, m, n] = d.split("-").map(Number), date = new Date(y, m - 1, n), on = personal.days[d]?.kept;
-            return (
-              <button key={d} onClick={() => onSelectDate(d)} aria-current={d === dateISO ? "date" : undefined}
-                aria-label={`${date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}${on ? ", kept" : ""}`}>
-                <i className={on ? "kept" : ""}>{on ? "✓" : ""}</i>{date.toLocaleDateString(undefined, { weekday: "short" })}
-              </button>
-            );
-          })}
+      <p className="ucc-tiny">{kept} of 7 kept. The aim is 5, and a missed day needs no catching up.</p>
+    </>
+  );
+}
+
+// The same text as the first box of that day's diary.
+export function MorningIntention({ personal, dateISO }) {
+  if (!personal.days) return null;
+  return (
+    <>
+      <h3>Morning intention</h3>
+      <label className="ucc-diary-field">What would make today feel good?
+        <textarea className="ucc-textarea" rows={3} value={personal.days[dateISO]?.intention || ""} onChange={e => personal.change(dateISO, { intention: e.target.value })} />
+      </label>
+      <SaveState personal={personal} />
+    </>
+  );
+}
+
+function DiaryPhoto({ personal, dateISO }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(null); // { day, before, after, unsure }
+  async function pick(e) {
+    const files = [...e.target.files];
+    e.target.value = "";
+    if (!files.length) return;
+    setBusy(true); setError(""); setDone(null);
+    try {
+      const { boxes, unsure } = await readDiaryPhotos(files);
+      // Boxes may have been typed in while the photo was being read.
+      const now = personal.get(dateISO);
+      const after = addToDiary(now, boxes);
+      personal.change(dateISO, after);
+      setDone({ day: dateISO, before: Object.fromEntries(Object.keys(after).map(k => [k, now[k] || ""])), after, unsure });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const mine = done?.day === dateISO ? done : null;
+  // Undo only while the boxes still hold exactly what the photo added.
+  const canUndo = mine && Object.entries(mine.after).every(([k, v]) => personal.days[dateISO]?.[k] === v);
+  return (
+    <div className="ucc-photo">
+      <p><strong>Wrote it on paper?</strong> Upload up to {MAX_PHOTOS} photos of this day's page and the four boxes fill in for you.</p>
+      <input id="diary-photo" type="file" accept="image/*" multiple disabled={busy} onChange={pick} />
+      <label htmlFor="diary-photo" className="ucc-btn"><Camera size={16} /> {busy ? "Reading your page…" : "Upload diary photo"}</label>
+      {error && <p role="alert" style={{ color: "var(--red)" }}>{error}</p>}
+      {mine && (
+        <div role="status">
+          Added to your boxes. Please check them against your page{mine.unsure ? ", especially words marked [?]" : ""}.{" "}
+          {canUndo && <button className="ucc-btn" onClick={() => { personal.change(dateISO, mine.before); setDone(null); }}>Undo</button>}
         </div>
-        <div className="ucc-tiny" style={{ marginTop: 6 }}>{kept} of 7 kept. The aim is 5, and a missed day needs no catching up.</div>
-      </div>
+      )}
     </div>
   );
 }
@@ -143,12 +234,13 @@ export function DiaryTab({ personal, dateISO, setDateISO, addDays, formatDate, t
           </div>
           <SaveState personal={personal} />
         </div>
+        <DiaryPhoto key={dateISO} personal={personal} dateISO={dateISO} />
         {DIARY_FIELDS.map(([k, label]) => (
           <label key={k} className="ucc-diary-field">{label}
             <textarea className="ucc-textarea" rows={3} value={day[k] || ""} onChange={e => personal.change(dateISO, { [k]: e.target.value })} />
           </label>
         ))}
-        <p className="ucc-tiny">Saves as you type. Only your login can read it, and no AI does.</p>
+        <p className="ucc-tiny">Saves as you type. Only your login can read it. AI sees only the photos you upload, not your saved diary. Photos are not kept in this app.</p>
       </div>
       <div className="ucc-card">
         <h3>Other days</h3>

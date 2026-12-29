@@ -27,3 +27,10 @@ export const toTemplate = blocks => blocks
 export const fromTemplate = (rows, wakeTime) => (rows || []).filter(r => !r.time || r.time >= wakeTime);
 
 export const hasDiary = d => DIARY_FIELDS.some(([k]) => (d?.[k] || "").trim());
+
+// Adds text read from a photo below whatever is already in each box, so
+// nothing typed is ever replaced. Returns only the boxes that change.
+export const addToDiary = (day, boxes) => Object.fromEntries(DIARY_FIELDS
+  .map(([k]) => [k, (day?.[k] || "").trimEnd(), (boxes?.[k] || "").trim()])
+  .filter(([, , added]) => added)
+  .map(([k, old, added]) => [k, old ? `${old}\n${added}` : added]));

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import * as XLSX from "xlsx";
 import { supabase } from "./supabaseClient.js";
 import { AREAS, fromTemplate, toTemplate } from "./routine.js";
-import { DailyMinimum, DiaryTab, usePersonalDays } from "./personal.jsx";
+import { DailyMinimum, DayHero, DiaryTab, MorningIntention, usePersonalDays, WeekKept } from "./personal.jsx";
 import {
   Home, BookOpen, Layers, FileText, Library, BookMarked, Languages,
   Newspaper, PenTool, Brain, Search as SearchIcon, BarChart3,
@@ -196,13 +196,6 @@ const CSS = `
   .ucc-flex{display:flex; align-items:center; gap:8px;}
   .ucc-flex.between{justify-content:space-between;}
   .ucc-flex.wrap{flex-wrap:wrap;}
-  .ucc-planblock{
-    border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:8px; background:#fff;
-    display:flex; gap:14px; align-items:flex-start;
-  }
-  .ucc-planblock.skipped{opacity:0.5;}
-  .ucc-planblock .time{width:118px; flex-shrink:0;}
-  .ucc-planblock .body{flex:1; min-width:0;}
   .ucc-arc{position:relative; height:34px; border-radius:6px; background:var(--grey-soft); overflow:hidden; margin:10px 0 4px 0;}
   .ucc-arc-seg{position:absolute; top:0; bottom:0;}
   .ucc-legend{display:flex; flex-wrap:wrap; gap:10px; margin:6px 0 4px 0;}
@@ -213,31 +206,80 @@ const CSS = `
     display:flex; gap:8px; align-items:center; background:var(--red-soft); color:var(--red);
     border-radius:6px; padding:8px 12px; font-size:12.5px; font-weight:600; margin:8px 0;
   }
-  /* Daily minimum + Diary (src/personal.jsx) and task areas. */
-  .ucc-minimum{display:flex; flex-wrap:wrap; gap:18px; background:var(--amber-soft);}
-  .ucc-week{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px;}
-  .ucc-week button{border:0; background:none; padding:0; font:inherit; font-size:12px; color:var(--ink); cursor:pointer;}
-  .ucc-week i{display:grid; place-items:center; aspect-ratio:1; border-radius:50%; background:#fff; font-style:normal; margin-bottom:3px;}
-  .ucc-week i.kept{background:var(--green); color:#fff;}
-  .ucc-week [aria-current] i{outline:2px solid var(--navy); outline-offset:1px;}
-  .ucc-diary{display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:16px; align-items:start;}
-  .ucc-diary-field{display:block; font-weight:600; margin-bottom:14px;}
-  .ucc-diary-field textarea{margin-top:5px; font-size:16px; font-weight:400;}
-  .ucc-diary article{border-top:1px solid var(--line); margin-top:10px; padding-top:6px;}
-  .ucc-diary article p{margin:4px 0 8px; white-space:pre-wrap; overflow-wrap:anywhere;}
-  .ucc-area{border:0; border-radius:20px; padding:4px 8px; font:inherit; font-size:12px; font-weight:600; background:var(--grey-soft); color:var(--ink-muted);}
-  .ucc-area.personal{background:var(--red-soft); color:var(--red);}
-  .ucc-area.work{background:var(--blue-soft); color:var(--blue);}
-  .ucc-area.upsc{background:var(--amber-soft); color:#7A4E0E;}
-  .ucc-done{width:20px; height:20px; accent-color:var(--green); margin:0;}
-  @media (max-width: 880px){
-    .ucc-diary{grid-template-columns:minmax(0,1fr);}
-    .ucc-minimum .ucc-btn, .ucc-diary .ucc-btn{min-height:44px;}
-    .ucc-planblock{flex-direction:column; gap:8px;}
-    .ucc-planblock .time{width:100%; display:flex; align-items:center; gap:10px;}
-    .ucc-planblock .time > *{margin-top:0 !important;}
-    .ucc-planblock .body{width:100%;}
+  /* Today + Diary: the calmer look (sunrise header, plum ink, soft pills).
+     Scoped by re-pointing the tokens inside .ucc-calm, so every tracker tab
+     keeps the original look. */
+  .ucc-calm{
+    --ink:#271c47; --ink-muted:#625879; --line:#e2dcec; --line-strong:#cfc6dd; --navy:#271c47; --navy-soft:#5a4a86;
+    --grey-soft:#f3eff8; --hot:#c93a22; --blue:#2558b8; --amber:#8a5300;
+    color:var(--ink); background:#fff; font-family:'Outfit',system-ui,sans-serif; font-size:16px;
   }
+  .ucc-calm .ucc-display, .ucc-calm .ucc-mono{font-family:inherit;}
+  .ucc-calm .ucc-tiny{font-size:14px;}
+  .ucc-calm h3{margin:0 0 10px; font-size:21px; font-weight:600; color:var(--ink); text-transform:none; letter-spacing:0;}
+  .ucc-calm .ucc-btn{min-height:42px; padding:0 17px; border:0; border-radius:21px; background:var(--grey-soft); font-family:inherit; font-size:15px; font-weight:500;}
+  .ucc-calm .ucc-btn:hover{background:#e9e2f3;}
+  .ucc-calm .ucc-btn.primary, .ucc-calm .ucc-btn[aria-pressed=true]{background:var(--ink); color:#fff;}
+  .ucc-calm .ucc-btn.ghost{background:none; color:var(--ink-muted);}
+  .ucc-calm .ucc-btn.ghost:hover{background:var(--grey-soft);}
+  .ucc-calm .ucc-input, .ucc-calm .ucc-select, .ucc-calm .ucc-textarea{border-color:var(--line-strong); border-radius:12px; padding:9px 11px; font-size:16px; min-height:42px;}
+  .ucc-calm .ucc-card{border:0; padding:0;}
+  .ucc-calm .ucc-empty{background:var(--grey-soft); border:0; border-radius:14px; font-size:15px;}
+  .ucc-hero{position:relative; height:250px; overflow:hidden; border-radius:20px; background:linear-gradient(#3d2a78,#c5517b 58%,#ffa26b); color:#fff;}
+  .ucc-hero svg.scene{position:absolute; inset:0; width:100%; height:100%;}
+  .ucc-hero .sun{transition:transform .7s;}
+  .ucc-hero .text{position:relative; display:flex; gap:12px; justify-content:space-between; padding:22px 24px;}
+  .ucc-hero h1{margin:0 0 4px; font-size:clamp(27px,4.6vw,42px); line-height:1.08; font-weight:700;}
+  .ucc-hero p{margin:0; font-size:17px;}
+  .ucc-hero button{display:grid; place-items:center; width:44px; height:44px; border:0; border-radius:50%; background:rgba(39,28,71,.45); color:#fff; cursor:pointer;}
+  .ucc-hero button:focus-visible{outline:3px solid #fff;}
+  .ucc-calm-nav{margin:16px 0 20px;}
+  .ucc-calm-cols{display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:40px; align-items:start;}
+  .ucc-calm-cols aside > h3:not(:first-child){margin-top:28px;}
+  .ucc-calm-setup label{display:grid; gap:4px;} .ucc-calm-setup .ucc-flex{align-items:flex-end; gap:12px;} .ucc-calm-setup p{margin-top:0;}
+  .ucc-calm-add{margin-top:14px;} .ucc-calm-add .ucc-input{flex:1 1 180px; width:auto;} .ucc-calm-add .ucc-select{width:auto;}
+  .ucc-calm-timeline{margin-top:12px;} .ucc-calm-timeline summary{cursor:pointer; color:var(--ink-muted); font-size:15px; padding:8px 0;}
+  .ucc-calm-streak{display:flex; flex-wrap:wrap; gap:8px 22px;} .ucc-calm-streak span{display:inline-flex; align-items:center; gap:6px;} .ucc-calm-streak b{font-size:21px;}
+  .ucc-minimum{background:var(--hot); color:#fff; border-radius:18px; padding:18px 20px; margin-bottom:26px;}
+  .ucc-calm .ucc-minimum h3{color:#fff; margin-bottom:4px;}
+  .ucc-minimum p{margin:0 0 12px;}
+  .ucc-calm .ucc-minimum .ucc-btn{background:#fff; color:var(--hot); font-weight:600;}
+  .ucc-week{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px;}
+  .ucc-week button{border:0; background:none; padding:0; font:inherit; font-size:14px; color:var(--ink); cursor:pointer;}
+  .ucc-week i{display:grid; place-items:center; aspect-ratio:1; border-radius:50%; background:var(--grey-soft); font-style:normal; margin:3px 3px 5px;}
+  .ucc-week i.kept{background:var(--hot); color:#fff;}
+  .ucc-week [aria-current] i{outline:2px solid var(--ink); outline-offset:2px;}
+  .ucc-planblock{border-bottom:1px solid var(--line); padding:6px 0;}
+  .ucc-planblock .line{display:grid; grid-template-columns:44px 50px minmax(0,1fr) auto; align-items:center;}
+  .ucc-planblock time{color:var(--ink-muted); font-size:15px; font-variant-numeric:tabular-nums;}
+  .ucc-planblock .what{min-height:44px; border:0; background:none; padding:2px 6px; font:inherit; color:inherit; text-align:left; cursor:pointer; overflow-wrap:anywhere;}
+  .ucc-planblock small{display:block; font-size:14px; color:var(--ink-muted);}
+  .ucc-planblock small b{font-weight:500;}
+  .ucc-planblock .personal b{color:#a62f68;} .ucc-planblock .work b{color:var(--blue);} .ucc-planblock .upsc b{color:var(--amber);}
+  .ucc-planblock .note{white-space:pre-wrap;}
+  .ucc-planblock.done .name{text-decoration:line-through; color:var(--ink-muted);}
+  .ucc-planblock.skipped .line{opacity:.6;}
+  .ucc-planblock .details{display:grid; gap:12px; margin:6px 0 12px; padding:14px; border-radius:14px; background:var(--grey-soft);}
+  .ucc-planblock .details label:not(.ucc-tiny){display:grid; gap:4px; font-size:14px;}
+  .ucc-planblock .details .ucc-input[type=time]{width:128px !important;}
+  .ucc-done{width:23px; height:23px; accent-color:var(--hot); margin:0 10px;}
+  .ucc-diary{display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:40px; align-items:start;}
+  .ucc-diary-field{display:block; font-weight:500; margin-bottom:16px;}
+  .ucc-diary-field textarea{margin-top:6px; font-weight:400;}
+  .ucc-diary article{border-top:1px solid var(--line); margin-top:12px; padding-top:6px;}
+  .ucc-diary article p{margin:4px 0 8px; white-space:pre-wrap; overflow-wrap:anywhere;}
+  .ucc-photo{background:var(--grey-soft); border-radius:18px; padding:16px 18px; margin-bottom:22px;}
+  .ucc-photo p{margin:0 0 12px;} .ucc-photo [role]{margin:12px 0 0;}
+  .ucc-photo input{position:absolute; width:1px; height:1px; opacity:0;}
+  .ucc-calm .ucc-photo label.ucc-btn{background:var(--ink); color:#fff;}
+  .ucc-photo input:focus-visible + label{outline:3px solid var(--hot); outline-offset:2px;}
+  .ucc-photo input:disabled + label{opacity:.5; cursor:wait;}
+  @media (max-width: 880px){
+    .ucc-calm-cols, .ucc-diary{grid-template-columns:minmax(0,1fr); gap:28px;}
+    .ucc-hero{height:225px;} .ucc-hero .text{padding:18px;}
+    .ucc-calm .ucc-btn{min-height:44px;}
+  }
+  @media (prefers-reduced-motion:reduce){.ucc-hero .sun{transition:none;}}
   .ucc-tabbar{display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:14px; flex-wrap:wrap;}
   .ucc-tabbar button{
     background:none; border:none; padding:8px 12px; font-size:12.8px; font-weight:600; color:var(--ink-muted);
@@ -2742,9 +2784,8 @@ function computePlanTimes(plan) {
    ============================================================ */
 // Dashboard-only completion score for ONE micro topic, on a 0..1 scale with
 // partial credit (a topic with notes+NCERT done but revision pending scores
-// 0.6, not 0). Includes both revisions, unlike Today's Pending/Single Pager
-// widgets (computePendingTasks), which only care whether a topic still
-// purpose-built for whole-syllabus progress and includes both revisions.
+// 0.6, not 0). Purpose-built for whole-syllabus progress, so it includes
+// both revisions.
 const TOPIC_COMPLETION_FIELDS = ["classNotes", "standardMaterial", "ncert", "singlePager", "revision1", "revision2"];
 function topicCompletionScore(readingRec) {
   const applicable = TOPIC_COMPLETION_FIELDS.filter(f => !readingRec || readingRec[f] !== "Not Needed");
@@ -2753,14 +2794,6 @@ function topicCompletionScore(readingRec) {
   return done / applicable.length;
 }
 
-// Finds when a status field most recently flipped to "Completed", from the
-// record's own change history (every status change gets logged there —
-// see GenericTracker's updateField). Returns null if it's never been
-// Completed, or has no history at all (pre-dates history tracking).
-function statusCompletedAt(rec, fieldLabel = "Status") {
-  const entries = (rec.history || []).filter(h => h.field === fieldLabel && h.to === "Completed");
-  return entries.length > 0 ? entries[entries.length - 1].at : null;
-}
 // A day "counts" if ANY of these trackers has a genuine completion dated
 // that day — the whole point being that any one kind of study activity
 // keeps the streak alive, not just one specific tracker. For trackers that
@@ -2868,73 +2901,11 @@ const MISSED_DAYS_TONE_COLORS = {
   orange: { solid: "#c2620a", soft: "#fdead6" },
   severe: { solid: "var(--red)", soft: "var(--red-soft)" },
 };
-function computePendingTasks(db) {
-  const items = [];
-  const topicCompletionIndexes = buildTopicCompletionIndexes(db);
-
-  // Pending: a Class that's started but not finished, with an ETA set — i.e.
-  // something you've committed to a date for and haven't closed out. (A
-  // second case used to live here too — a topic whose Class is done but
-  // whose Single Pager isn't — but that's always a subset of the "Single
-  // pager" bucket below, since hasSource there already counts a completed
-  // Class as one of its sources. Keeping both meant every such topic was
-  // double-listed, once in each widget, inflating both counts for the same
-  // underlying task. Removed rather than deduped, since the broader bucket
-  // already covers it with no information lost.)
-  db.classes.filter(c => (c.status === "Not Started" || c.status === "In Progress") && c.eta).forEach(c => {
-    const microtopic = (c.microtopics && c.microtopics[0]) ? resolveMicrotopicLabelById(db, c.microtopics[0]) : null;
-    items.push({
-      cat: "Pending",
-      label: `${c.subject || "Class"}${c.classNumber ? ` #${c.classNumber}` : ""}${microtopic ? ` — ${microtopic}` : ""}`,
-      detail: `ETA ${c.eta}`, date: c.eta, tab: "classes",
-    });
-  });
-
-  // Revision due: a spaced-repetition schedule anchored to when the Single
-  // Pager for that topic was actually marked Completed (via its own
-  // status-change history, not just "it's Completed now" — a topic
-  // completed yesterday isn't due for Revision 1 yet). Revision 1 at 7+
-  // days, Revision 2 at 30+ days — both measured from that same anchor,
-  // not chained off each other, matching a standard spaced-repetition
-  // schedule (day 0 read, day 7, day 30).
-  db.syllabus.forEach(row => {
-    const f = computeTopicCompletionFields(row, topicCompletionIndexes);
-    if (f.singlePager !== "Completed") return;
-    const completedSP = taggedRecsForSyllabusRow(topicCompletionIndexes.spIdx, row).find(s => s.status === "Completed");
-    const completedAt = completedSP ? statusCompletedAt(completedSP) : null;
-    if (!completedAt) return;
-    const daysSince = Math.floor((Date.now() - new Date(completedAt).getTime()) / 86400000);
-    if (daysSince >= 7 && f.revision1 !== "Completed") {
-      items.push({ cat: "Revision due", label: `${row.subject} — ${row.microtopic}`, detail: `Revision 1 (${daysSince}d since Single Pager)`, date: "", tab: "reading" });
-    }
-    if (daysSince >= 30 && f.revision2 !== "Completed") {
-      items.push({ cat: "Revision due", label: `${row.subject} — ${row.microtopic}`, detail: `Revision 2 (${daysSince}d since Single Pager)`, date: "", tab: "reading" });
-    }
-  });
-
-  // Single pager: any topic with material to draw from (Class notes,
-  // Standard Books, or NCERT) that hasn't been turned into a Single Pager
-  // yet — broader than the Class-specific Pending condition above, since a
-  // topic can get its source material from a book instead of a class.
-  db.syllabus.forEach(row => {
-    const f = computeTopicCompletionFields(row, topicCompletionIndexes);
-    const hasSource = f.classNotes === "Completed" || f.standardMaterial === "Completed" || f.ncert === "Completed";
-    if (hasSource && f.singlePager !== "Completed") {
-      items.push({ cat: "Single pager", label: `${row.subject} — ${row.microtopic}`, detail: "Source ready, Single Pager pending", date: "", tab: "singlePager" });
-    }
-  });
-
-  const order = ["Pending", "Revision due", "Single pager"];
-  items.sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat) || (a.date || "").localeCompare(b.date || ""));
-  return items;
-}
-
 /* ============================================================
    TODAY / DASHBOARD TAB
    ============================================================ */
 function TodayTab({ db, updateSlice, onNavigate, personal }) {
   const [dateISO, setDateISO] = useState(todayISO());
-  const [addOpen, setAddOpen] = useState(false);
   const [newTaskText, setNewTaskText] = useState("");
   const [newTaskArea, setNewTaskArea] = useState("personal");
   const [areaFilter, setAreaFilter] = useState("all");
@@ -3087,7 +3058,6 @@ function TodayTab({ db, updateSlice, onNavigate, personal }) {
         custom: true, fromWeeklyTaskId: task.id,
       }],
     }));
-    setAddOpen(false);
   }
   function addNewTask() {
     const text = newTaskText.trim();
@@ -3116,7 +3086,6 @@ function TodayTab({ db, updateSlice, onNavigate, personal }) {
   }
   function finalizeDay() {
     setPlan(p => ({ ...p, finalized: true }));
-    setAddOpen(false);
   }
 
   const dayType = plan.dayType || defaultDayType(dateISO);
@@ -3135,11 +3104,6 @@ function TodayTab({ db, updateSlice, onNavigate, personal }) {
   const alreadyAddedWeeklyIds = new Set((plan.blocks || []).map(b => b.fromWeeklyTaskId).filter(Boolean));
   const availableWeeklyTasks = weeklyTasksForDay.filter(t => !alreadyAddedWeeklyIds.has(t.id));
 
-  const pending = useMemo(() => computePendingTasks(db), [db]);
-  const pendingOnly = pending.filter(p => p.cat === "Pending");
-  const revisionDue = pending.filter(p => p.cat === "Revision due");
-  const singlePagerPending = pending.filter(p => p.cat === "Single pager");
-  const todayAnswers = db.answerWriting.filter(a => a.date === dateISO);
   const consistencyStreak = useMemo(() => computeConsistencyStreak(db),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [db.classes, db.standardBooks, db.ncert, db.answerWriting, db.singlePager, db.tamilReading, db.tamilWriting, db.currentAffairs]);
@@ -3151,68 +3115,55 @@ function TodayTab({ db, updateSlice, onNavigate, personal }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [db.classes, db.standardBooks, db.ncert, db.answerWriting, db.singlePager, db.tamilReading, db.tamilWriting, db.currentAffairs]);
 
+  const active = timedBlocks.filter(b => !b.skipped);
+  const doneCount = active.filter(b => b.done).length;
+  const isToday = dateISO === todayISO();
   return (
     <div>
-      <div className="ucc-card">
-        <div className="ucc-flex between wrap">
-          <div className="ucc-flex">
-            <IconBtn icon={ChevronLeft} onClick={() => setDateISO(d => addDaysISO(d, -1))} title="Previous day" />
-            <div>
-              <div className="ucc-display" style={{ fontWeight: 700, fontSize: 15 }}>{fmtDateLong(dateISO)}</div>
-              {dateISO === todayISO() && <span className="ucc-badge amber">Today</span>}
-            </div>
-            <IconBtn icon={ChevronRightIcon} onClick={() => setDateISO(d => addDaysISO(d, 1))} title="Next day" />
-          </div>
-          <div className="ucc-flex wrap">
-            <div className="ucc-flex" style={{ gap: 4 }}>
-              <label className="ucc-tiny">Wake time
-                <input type="time" className="ucc-input ucc-mono" value={plan.wakeTime} disabled={dayConfirmed}
-                  onChange={e => setPlan(p => ({ ...p, wakeTime: e.target.value }))} style={{ marginLeft: 6, width: 100 }} />
-              </label>
-            </div>
-            <label className="ucc-tiny">Day type
-              <select className="ucc-select" value={plan.dayType || defaultDayType(dateISO)} disabled={dayConfirmed}
-                onChange={e => setPlan(p => ({ ...p, dayType: e.target.value }))} style={{ marginLeft: 6, width: 110, display: "inline-block" }}>
-                {DAY_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </label>
-            {!dayConfirmed ? (
-              <button className="ucc-btn" onClick={confirmDay}><Check size={14} /> Confirm</button>
-            ) : (
-              <>
-                <Lock size={12} style={{ color: "var(--ink-muted)" }} aria-label="Day confirmed" />
-                <IconBtn icon={Pencil} onClick={unlockDay} title="Unlock to edit wake time/day type again" />
-              </>
-            )}
-          </div>
-        </div>
-        {dayConfirmed && (
-          <div className="ucc-tiny" style={{ marginTop: 8, color: "var(--ink-muted)" }}>
-            Available today: <strong>{fmtHM(availableMinutes)}</strong> ({plan.wakeTime} → {settings.sleepTime})
-            {plannedMinutes > 0 && ` · ${fmtHM(plannedMinutes)} planned, ${fmtHM(Math.max(0, availableMinutes - plannedMinutes))} remaining`}
-          </div>
-        )}
-        {dayConfirmed && <DayArc blocks={timedBlocks} wakeMinutes={wakeMinutes} sleepMinutes={sleepMinutes} />}
+      <DayHero dateISO={dateISO} isToday={isToday} kept={!!personal.days?.[dateISO]?.kept} hard={hardDay} done={doneCount} total={active.length}
+        onPrev={() => setDateISO(d => addDaysISO(d, -1))} onNext={() => setDateISO(d => addDaysISO(d, 1))} />
+
+      <div className="ucc-flex wrap ucc-calm-nav">
+        {!isToday && <button className="ucc-btn" onClick={() => setDateISO(todayISO())}>Back to today</button>}
+        <button className="ucc-btn" onClick={() => onNavigate("diary")}>Open diary</button>
+        <button className="ucc-btn" aria-pressed={hardDay} disabled={!personal.days} onClick={() => personal.change(dateISO, { hard: !hardDay })}>
+          {hardDay ? "Show the full plan" : "Hard day"}
+        </button>
       </div>
 
-      <DailyMinimum personal={personal} dateISO={dateISO} onSelectDate={setDateISO} onOpenDiary={() => onNavigate("diary")} />
-
-      <div className="ucc-flex wrap" style={{ alignItems: "flex-start", gap: 12 }}>
-        <div className="ucc-card" style={{ flex: "3 1 420px", margin: 0, minWidth: 0 }}>
+      <div className="ucc-calm-cols">
+        <section>
+          <DailyMinimum personal={personal} dateISO={dateISO} />
           <h3>Today's plan</h3>
           {hardDay ? (
             <p style={{ margin: 0 }}>Hard day: only the 15 minutes of reading counts. Your plan is hidden, not deleted.</p>
           ) : !dayConfirmed ? (
-            <p className="ucc-tiny">Confirm your wake time and day type above to start planning today.</p>
+            <div className="ucc-calm-setup">
+              <p>Set your wake time and the kind of day it is to start planning.</p>
+              <div className="ucc-flex wrap">
+                <label>Wake time
+                  <input type="time" className="ucc-input" value={plan.wakeTime} onChange={e => setPlan(p => ({ ...p, wakeTime: e.target.value }))} />
+                </label>
+                <label>Day type
+                  <select className="ucc-select" value={dayType} onChange={e => setPlan(p => ({ ...p, dayType: e.target.value }))}>
+                    {DAY_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                </label>
+                <button className="ucc-btn primary" onClick={confirmDay}><Check size={14} /> Confirm</button>
+              </div>
+            </div>
           ) : (
             <>
-              <p className="ucc-tiny" style={{ marginTop: -4 }}>A quick hourly journal — jot a line on what you actually did in each slot. Detailed logging (topics, PDFs, marks) stays on each tracker's own tab.</p>
+              <div className="ucc-tiny ucc-flex" style={{ marginBottom: 8 }}>
+                <span>Up at {plan.wakeTime}, {dayType} day. {fmtHM(availableMinutes)} until {settings.sleepTime}
+                  {plannedMinutes > 0 && `, ${fmtHM(plannedMinutes)} planned and ${fmtHM(Math.max(0, availableMinutes - plannedMinutes))} free`}.</span>
+                <IconBtn icon={Pencil} onClick={unlockDay} title="Change wake time or day type" />
+              </div>
               {timedBlocks.length > 0 && (
-                <div className="ucc-flex wrap" style={{ marginBottom: 10 }}>
+                <div className="ucc-flex wrap" style={{ marginBottom: 6 }}>
                   {Object.entries({ all: "All", ...AREAS }).map(([k, label]) => (
-                    <button key={k} className={`ucc-btn${areaFilter === k ? " primary" : ""}`} aria-pressed={areaFilter === k} onClick={() => setAreaFilter(k)}>{label}</button>
+                    <button key={k} className="ucc-btn" aria-pressed={areaFilter === k} onClick={() => setAreaFilter(k)}>{label}</button>
                   ))}
-                  <span className="ucc-tiny">{timedBlocks.filter(b => b.done).length} of {timedBlocks.filter(b => !b.skipped).length} done</span>
                 </div>
               )}
               {timedBlocks.map((b, i) => (areaFilter === "all" || b.area === areaFilter) && (
@@ -3223,141 +3174,66 @@ function TodayTab({ db, updateSlice, onNavigate, personal }) {
               ))}
               {timedBlocks.length === 0 && (
                 <EmptyState>
-                  No tasks added yet — use "Add tasks" below{!finalized && usual.length > 0 ? `, or start from your usual ${dayType} day.` : "."}
+                  No tasks yet.{!finalized && usual.length > 0 ? ` Start from your usual ${dayType} day, or add tasks below.` : ""}
                   {!finalized && usual.length > 0 && <div style={{ marginTop: 10 }}><button className="ucc-btn primary" onClick={addUsualDay}><ListChecks size={14} /> Add my usual day</button></div>}
                 </EmptyState>
               )}
               {timedBlocks.length > 0 && areaFilter !== "all" && !timedBlocks.some(b => b.area === areaFilter) && (
                 <EmptyState>No {AREAS[areaFilter]} tasks in this plan.</EmptyState>
               )}
-              {timedBlocks.length > 0 && (
-                <button className="ucc-btn ghost" onClick={saveUsualDay}><Copy size={14} /> Save as my usual {dayType} day</button>
+              {finalized ? (
+                <p className="ucc-tiny"><Lock size={12} /> Finalized. No more tasks can be added.</p>
+              ) : (
+                <>
+                  <form className="ucc-flex wrap ucc-calm-add" onSubmit={e => { e.preventDefault(); addNewTask(); }}>
+                    <input type="text" className="ucc-input" placeholder="Add a task" aria-label="New task name" value={newTaskText} onChange={e => setNewTaskText(e.target.value)} />
+                    <select className="ucc-select" aria-label="Area" value={newTaskArea} onChange={e => setNewTaskArea(e.target.value)}>
+                      {Object.entries(AREAS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                    </select>
+                    <button className="ucc-btn primary"><Plus size={14} /> Add</button>
+                  </form>
+                  {availableWeeklyTasks.length > 0 && (
+                    <select className="ucc-select" style={{ marginTop: 8 }} aria-label="Add one of this week's tasks" value=""
+                      onChange={e => { if (e.target.value) addTaskFromWeekly(e.target.value); }}>
+                      <option value="">Or add one of this week's tasks…</option>
+                      {availableWeeklyTasks.map(t => <option key={t.id} value={t.id}>{t.text}</option>)}
+                    </select>
+                  )}
+                </>
               )}
-              {!finalized && (
-                <div style={{ marginTop: 8 }}>
-                  <div className="ucc-flex wrap" style={{ gap: 8, alignItems: "center" }}>
-                    <button className="ucc-btn" onClick={() => setAddOpen(o => !o)}><Plus size={14} /> Add tasks</button>
-                    <button className="ucc-btn" onClick={finalizeDay} disabled={timedBlocks.length === 0}
-                      title={timedBlocks.length === 0 ? "Add at least one task first" : "Lock today's task list — time and duration stay editable"}>
-                      <Lock size={14} /> Finalize today
-                    </button>
+              {timedBlocks.length > 0 && (
+                <>
+                  <div className="ucc-flex wrap" style={{ marginTop: 14 }}>
+                    <button className="ucc-btn ghost" onClick={saveUsualDay}><Copy size={14} /> Save as my usual {dayType} day</button>
+                    {!finalized && (
+                      <button className="ucc-btn ghost" onClick={finalizeDay} title="Lock today's task list. Time and duration stay editable."><Lock size={14} /> Finalize today</button>
+                    )}
                     <CalendarSyncButton dateISO={dateISO} blocks={timedBlocks.filter(b => b.type !== "break")}
                       onSynced={results => results.forEach(r => updateBlock(r.id, { googleSync: r.googleSync }))} />
                   </div>
-                  {addOpen && (
-                    <div className="ucc-card" style={{ margin: "8px 0 0", padding: 12 }}>
-                      {availableWeeklyTasks.length > 0 && (
-                        <label className="ucc-tiny" style={{ display: "block", marginBottom: 8 }}>From this week's tasks
-                          <select className="ucc-select" style={{ marginLeft: 6, width: "auto", maxWidth: 260 }} value=""
-                            onChange={e => { if (e.target.value) addTaskFromWeekly(e.target.value); }}>
-                            <option value="">Choose a task…</option>
-                            {availableWeeklyTasks.map(t => <option key={t.id} value={t.id}>{t.text}</option>)}
-                          </select>
-                        </label>
-                      )}
-                      <div className="ucc-flex wrap" style={{ gap: 8 }}>
-                        <input type="text" className="ucc-input" style={{ flex: "1 1 200px" }} placeholder="New task name" value={newTaskText}
-                          onChange={e => setNewTaskText(e.target.value)}
-                          onKeyDown={e => { if (e.key === "Enter") addNewTask(); }} />
-                        <select className="ucc-select" style={{ width: "auto" }} aria-label="Area" value={newTaskArea} onChange={e => setNewTaskArea(e.target.value)}>
-                          {Object.entries(AREAS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-                        </select>
-                        <button className="ucc-btn" onClick={addNewTask}><Plus size={14} /> Add</button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-              {finalized && (
-                <div className="ucc-flex wrap" style={{ gap: 8, alignItems: "center", marginTop: 8 }}>
-                  <span className="ucc-badge"><Lock size={12} /> Finalized — no more tasks can be added</span>
-                  <CalendarSyncButton dateISO={dateISO} blocks={timedBlocks.filter(b => b.type !== "break")}
-                    onSynced={results => results.forEach(r => updateBlock(r.id, { googleSync: r.googleSync }))} />
-                </div>
+                  <details className="ucc-calm-timeline">
+                    <summary>Show the day as a timeline</summary>
+                    <DayArc blocks={timedBlocks} wakeMinutes={wakeMinutes} sleepMinutes={sleepMinutes} />
+                  </details>
+                </>
               )}
             </>
           )}
-        </div>
+        </section>
 
-        {/* Streak, missed-days, and This week's tasks — one stacked
-            column beside Today's plan (Sarvesh, Sep 13: briefly tried in
-            the header row, moved back here same day). Weekly tasks now
-            stacks below streak+missed inside this one column, rather than
-            sitting beside it as its own flex item like it used to. */}
-        <div style={{ flex: "1 1 260px", maxWidth: 300, display: "flex", flexDirection: "column", gap: 10 }}>
-          <div className="ucc-card" style={{
-            minHeight: 260, margin: 0, padding: "24px 20px",
-            display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-            textAlign: "center", gap: 8,
-            background: STREAK_TONE_COLORS[streakTone(consistencyStreak)].soft,
-            border: `3px solid ${STREAK_TONE_COLORS[streakTone(consistencyStreak)].solid}`,
-          }}>
-            <Flame size={44} style={{ color: STREAK_TONE_COLORS[streakTone(consistencyStreak)].solid }} />
-            <div style={{ fontSize: 52, fontWeight: 800, color: STREAK_TONE_COLORS[streakTone(consistencyStreak)].solid, lineHeight: 1 }}>{consistencyStreak}</div>
-            <div style={{ fontSize: 16, fontWeight: 700, color: STREAK_TONE_COLORS[streakTone(consistencyStreak)].solid }}>day{consistencyStreak === 1 ? "" : "s"} streak</div>
-            <div className="ucc-tiny" style={{ color: "var(--ink-muted)", marginTop: 8 }}>
-              Log anything today — a class, a chapter, an answer, a single pager — to keep it going.
-            </div>
+        <aside>
+          <WeekKept personal={personal} dateISO={dateISO} onSelectDate={setDateISO} />
+          <MorningIntention personal={personal} dateISO={dateISO} />
+          <h3>Study streak</h3>
+          <div className="ucc-calm-streak">
+            <span style={{ color: STREAK_TONE_COLORS[streakTone(consistencyStreak)].solid }}><Flame size={18} /> <b>{consistencyStreak}</b> day{consistencyStreak === 1 ? "" : "s"} streak</span>
+            <span style={{ color: MISSED_DAYS_TONE_COLORS[missedDaysTone(missedDays)].solid }}><Frown size={18} /> <b>{missedDays}</b> day{missedDays === 1 ? "" : "s"} missed</span>
           </div>
-
-          <div className={`ucc-card${missedDaysTone(missedDays) === "severe" ? " ucc-missed-pulse" : ""}`} style={{
-            margin: 0, padding: "10px 14px",
-            display: "flex", flexDirection: "row", alignItems: "center", gap: 12,
-            background: MISSED_DAYS_TONE_COLORS[missedDaysTone(missedDays)].soft,
-            border: `2px dashed ${MISSED_DAYS_TONE_COLORS[missedDaysTone(missedDays)].solid}`,
-          }}>
-            <Frown size={26} style={{ color: MISSED_DAYS_TONE_COLORS[missedDaysTone(missedDays)].solid, flexShrink: 0 }} />
-            <div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: MISSED_DAYS_TONE_COLORS[missedDaysTone(missedDays)].solid, lineHeight: 1 }}>
-                {missedDays} day{missedDays === 1 ? "" : "s"} missed
-              </div>
-              <div className="ucc-tiny" style={{ color: "var(--ink-muted)" }}>
-                {missedDays === 0 ? "Today's still in — keep it that way." : "Log anything today to reset this."}
-              </div>
-            </div>
-          </div>
-
-          <div className="ucc-card" style={{ margin: 0 }}>
-            <div className="ucc-flex" style={{ gap: 6, marginBottom: 4 }}>
-              <ListChecks size={18} />
-              <h3 style={{ margin: 0 }}>This week's tasks</h3>
-            </div>
-            <div className="ucc-tiny" style={{ color: "var(--ink-muted)", marginBottom: 8 }}>
-              {fmtDateLong(weekStartISO(dateISO))} – {fmtDateLong(addDaysISO(weekStartISO(dateISO), 6))}
-            </div>
-            <WeeklyTaskPanel db={db} updateSlice={updateSlice} weekStart={weekStartISO(dateISO)} compact />
-            <div className="ucc-tiny" style={{ color: "var(--ink-muted)", marginTop: 8 }}>
-              Set next week's tasks in Weekly Review.
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="ucc-grid">
-        <SummaryCard title="Pending" count={pendingOnly.length}>
-          {pendingOnly.length === 0 ? <EmptyState>Nothing pending — clean slate.</EmptyState> :
-            pendingOnly.slice(0, 2).map((p, i) => (
-              <div key={i} className="ucc-tiny" style={{ marginBottom: 4, cursor: p.tab ? "pointer" : undefined }} onClick={p.tab ? () => onNavigate(p.tab) : undefined}>
-                {p.label} — {p.detail}
-              </div>
-            ))}
-        </SummaryCard>
-        <SummaryCard title="Revision due" count={revisionDue.length} onTitleClick={() => onNavigate("reading")}>
-          {revisionDue.length === 0 ? <EmptyState>No revisions due today.</EmptyState> :
-            revisionDue.slice(0, 2).map((p, i) => <div key={i} className="ucc-tiny" style={{ marginBottom: 4 }}>{p.label} — {p.detail}</div>)}
-        </SummaryCard>
-        <SummaryCard title="Single pager" count={singlePagerPending.length} onTitleClick={() => onNavigate("singlePager")}>
-          {singlePagerPending.length === 0 ? <EmptyState>Nothing waiting on a Single Pager.</EmptyState> :
-            singlePagerPending.slice(0, 2).map((p, i) => <div key={i} className="ucc-tiny">{p.label}</div>)}
-        </SummaryCard>
-        <SummaryCard title="Answer writing today" count={todayAnswers.length} onTitleClick={() => onNavigate("answerWriting")}>
-          {todayAnswers.length === 0 ? <EmptyState>No answer-writing task logged for today.</EmptyState> :
-            todayAnswers.map(a => (
-              <div key={a.id} className="ucc-tiny" style={{ marginBottom: 4 }}>
-                {a.gsPaper} — {(a.question || "Untitled").slice(0, 70)}{(a.question || "").length > 70 ? "…" : ""} <Badge tone={colorFor(a.status)}>{a.status}</Badge>
-              </div>
-            ))}
-        </SummaryCard>
+          <p className="ucc-tiny">Any class, chapter, answer or single pager logged today keeps it going.</p>
+          <h3>This week's tasks</h3>
+          <WeeklyTaskPanel db={db} updateSlice={updateSlice} weekStart={weekStartForDay} compact />
+          <p className="ucc-tiny">Set each week's tasks in Weekly Review.</p>
+        </aside>
       </div>
     </div>
   );
@@ -3454,18 +3330,6 @@ function WeeklyTaskPanel({ db, updateSlice, weekStart, allowAdd = false, compact
   );
 }
 
-function SummaryCard({ title, count, children, onTitleClick }) {
-  return (
-    <div className="ucc-card">
-      <div className="ucc-flex between">
-        <h3 style={{ margin: 0, cursor: onTitleClick ? "pointer" : undefined, textDecoration: onTitleClick ? "underline" : undefined }} onClick={onTitleClick}>{title}</h3>
-        <Badge tone={count > 0 ? "amber" : "grey"}>{count}</Badge>
-      </div>
-      <div style={{ marginTop: 8 }}>{children}</div>
-    </div>
-  );
-}
-
 // Skip checkbox for a plan block, with a reason required up front: checking
 // it opens a small popover of SKIP_REASONS (same list the old end-of-day
 // review used) instead of immediately marking it skipped — onSkip only
@@ -3496,7 +3360,7 @@ function SkipToggle({ skipped, skipReason, onSkip, onUnskip }) {
       <label className="ucc-tiny"><input type="checkbox" checked={false} onChange={() => setOpen(true)} /> Skip</label>
       {open && (
         <div style={{
-          position: "absolute", zIndex: 30, top: "100%", right: 0, marginTop: 4, background: "#fff",
+          position: "absolute", zIndex: 30, top: "100%", left: 0, marginTop: 4, background: "#fff",
           border: "1px solid var(--line-strong)", borderRadius: 6, padding: 8, minWidth: 190,
           boxShadow: "0 4px 14px rgba(0,0,0,0.14)",
         }}>
@@ -3589,43 +3453,51 @@ function TimeInput({ value, onCommit }) {
       onBlur={() => { if (!text) setText(value); }} />
   );
 }
+// One calm line per task; everything editable sits behind the row's own
+// expand button. The journal note, once written, stays visible on the line.
 function PlanBlock({ block, onUpdate, onMoveUp, onMoveDown, onRemove }) {
+  const [open, setOpen] = useState(false);
+  const time = block.time != null ? block.time : minutesToTimeInput(block.start);
   return (
-    <div className={`ucc-planblock ${block.skipped ? "skipped" : ""}`}>
-      <div className="time ucc-mono ucc-tiny">
-        <TimeInput value={block.time != null ? block.time : minutesToTimeInput(block.start)}
-          onCommit={t => onUpdate({ time: t })} />
-        <div className="ucc-tiny" style={{ marginTop: 4 }}>
-          <MinutesInput value={block.duration} onCommit={d => onUpdate({ duration: d })} /> min
-        </div>
-        {block.skipped && <div className="ucc-tiny" style={{ marginTop: 4 }}>skipped</div>}
+    <div className={`ucc-planblock${block.skipped ? " skipped" : ""}${block.done ? " done" : ""}`}>
+      <div className="line">
+        <input type="checkbox" className="ucc-done" checked={!!block.done} disabled={block.skipped} aria-label={`Done: ${block.label}`}
+          onChange={e => onUpdate({ done: e.target.checked })} />
+        <time>{time}</time>
+        <button type="button" className="what" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+          <span className="name">{block.label || "Untitled task"}</span>
+          <small className={block.area || ""}>
+            {block.area && <b>{AREAS[block.area]}</b>} {block.duration} min
+            {block.skipped && `, skipped${block.skipReason ? `: ${block.skipReason}` : ""}`}
+          </small>
+          {!open && block.journal && <small className="note">{block.journal}</small>}
+        </button>
+        <IconBtn icon={open ? ChevronUp : ChevronDown} onClick={() => setOpen(o => !o)} title={open ? "Close details" : "Edit details"} />
       </div>
-      <div className="body">
-        <div className="ucc-flex between wrap">
-          {!block.skipped && (
-            <input type="checkbox" className="ucc-done" checked={!!block.done} aria-label={`Done: ${block.label}`}
-              onChange={e => onUpdate({ done: e.target.checked })} />
-          )}
-          {block.custom ? (
-            <input
-              type="text"
-              className="ucc-input"
-              style={{ fontWeight: 700, flex: "1 1 160px", minWidth: 120, marginRight: 8, textDecoration: block.done ? "line-through" : "none" }}
-              value={block.label}
-              onChange={e => onUpdate({ label: e.target.value })}
-              placeholder="Task name"
-            />
-          ) : (
-            <strong>{block.label}</strong>
-          )}
-          <div className="ucc-flex wrap" style={{ gap: 10, alignItems: "center" }}>
-            <select className={`ucc-area ${block.area || ""}`} aria-label={`Area: ${block.label}`} value={block.area || ""} onChange={e => onUpdate({ area: e.target.value })}>
-              <option value="">No area</option>
-              {Object.entries(AREAS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-            </select>
-            <label className="ucc-tiny" style={{ display: "flex", alignItems: "center", gap: 4 }} title="Gap after this task before the next one starts">
-              Break <MinutesInput value={block.break || 0} onCommit={b => onUpdate({ break: b })} width={46} /> min
+      {open && (
+        <div className="details">
+          {block.custom && (
+            <label>Task
+              <input type="text" className="ucc-input" value={block.label} onChange={e => onUpdate({ label: e.target.value })} placeholder="Task name" />
             </label>
+          )}
+          <div className="ucc-flex wrap">
+            <label>Starts <TimeInput value={time} onCommit={t => onUpdate({ time: t })} /></label>
+            <label>Minutes <MinutesInput value={block.duration} onCommit={d => onUpdate({ duration: d })} width={76} /></label>
+            <label title="Gap after this task before the next one starts">Break after <MinutesInput value={block.break || 0} onCommit={b => onUpdate({ break: b })} width={76} /></label>
+            <label>Area
+              <select className="ucc-select" value={block.area || ""} onChange={e => onUpdate({ area: e.target.value })}>
+                <option value="">No area</option>
+                {Object.entries(AREAS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+              </select>
+            </label>
+          </div>
+          {!block.skipped && (
+            <label>What did you actually do?
+              <textarea className="ucc-textarea" rows={2} value={block.journal || ""} onChange={e => onUpdate({ journal: e.target.value })} />
+            </label>
+          )}
+          <div className="ucc-flex wrap">
             {onMoveUp && <IconBtn icon={ChevronUp} onClick={onMoveUp} title="Move up" />}
             {onMoveDown && <IconBtn icon={ChevronDown} onClick={onMoveDown} title="Move down" />}
             <SkipToggle skipped={block.skipped} skipReason={block.skipReason}
@@ -3634,12 +3506,7 @@ function PlanBlock({ block, onUpdate, onMoveUp, onMoveDown, onRemove }) {
             {onRemove && <IconBtn icon={Trash2} onClick={onRemove} title="Remove" danger />}
           </div>
         </div>
-        {!block.skipped && (
-          <textarea className="ucc-textarea" rows={2} style={{ marginTop: 6 }}
-            placeholder="What did you actually do in this slot? (a line or two is plenty)"
-            value={block.journal || ""} onChange={e => onUpdate({ journal: e.target.value })} />
-        )}
-      </div>
+      )}
     </div>
   );
 }
@@ -6343,7 +6210,7 @@ function Dashboard({ session }) {
             </button>
           </div>
         </nav>
-        <div className="ucc-main">
+        <div className={`ucc-main${tab === "today" || tab === "diary" ? " ucc-calm" : ""}`}>
           <div className="ucc-topbar">
             <div>
               <h2 className="ucc-display">{activeTabDef ? activeTabDef.label : ""}</h2>
