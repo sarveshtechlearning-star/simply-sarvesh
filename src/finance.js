@@ -142,7 +142,7 @@ export function financeSummary(db, today) {
     month, spent: now.total, byCategory: now.byCategory, months, budget: num(plan.monthlyBudget),
     wedding: { ...weddingTotals(db.weddingExpenses), budget: num(plan.weddingBudget) },
     goals: { count: withGoal.length, saved: sum(withGoal, "amount"), target: sum(withGoal, "target") },
-    loans, savings, emergency, net: savings + emergency - loans.outstanding,
+    loans, savings, emergency,
     need, targetMonths, emergencyTarget: need * targetMonths, monthsCovered: need > 0 ? emergency / need : null,
   };
 }
