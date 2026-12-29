@@ -1872,7 +1872,7 @@ function GenericTracker({ records, setRecords, columns, newRecord, emptyMessage,
   }
 
   // completionRequiresUpload (opt-in — only Classes, Single Pager, Tamil
-  // Writing, GS Answer Writing use this, the trackers that have both a
+  // Writing, GS Answer Writing, Topper Copies, Tech Learning use this, the trackers that have both a
   // Status column and a driveFile PDF column): a row can't be marked
   // Completed until its driveFile is set, and once it IS Completed, every
   // other field on that row locks (pointer-events disabled, dimmed) until
@@ -4879,13 +4879,13 @@ function TechLearningTab({ db, updateSlice }) {
     <div className="ucc-card">
       <h3>Tech learning</h3>
       <GenericTracker
-        records={db.aiLearning} setRecords={u => updateSlice("aiLearning", u)}
+        records={db.aiLearning} setRecords={u => updateSlice("aiLearning", u)} completionRequiresUpload
         columns={[
           { key: "date", label: "Date", type: "date", width: 110 },
           { key: "topic", label: "Topic", width: 220 },
           { key: "duration", label: "Duration (min)", type: "number", width: 100 },
           { key: "status", label: "Status", type: "status", options: AI_STATUS, width: 120 },
-          { key: "notes", label: "Notes", type: "textarea", width: 260 },
+          { key: "notes", label: "Notes", type: "textarea", width: 260, readableWhenLocked: true },
           {
             key: "driveFile", label: "Notes PDF", width: 170, type: "custom",
             render: (rec, onChange, onPatch, locked) => (
