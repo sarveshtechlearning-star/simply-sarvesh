@@ -2,7 +2,7 @@
 
 A personal productivity app with three sections, Personal (diary,
 book journal, health, habits, finance), Work (office
-tasks, tech roadmap, tech learning) and UPSC, plus a shared Today page, Import/Export and Settings.
+tasks, tech roadmap, tech learning) and UPSC, plus shared Today and Weekly Tasks pages, Import/Export and Settings.
 Formerly "Triveni", and before that "UPSC 2027 Command Center"; the
 repository keeps that name.
 

@@ -3342,7 +3342,7 @@ function TodayTab({ db, updateSlice, onNavigate, personal }) {
         <aside className="tasks">
           <h3>This week's tasks</h3>
           <WeeklyTaskPanel db={db} updateSlice={updateSlice} weekStart={weekStartForDay} compact />
-          <p className="ucc-tiny">Set each week's tasks in Weekly Review.</p>
+          <button className="ucc-btn ghost" style={{ marginTop: 8 }} onClick={() => onNavigate("weeklyTasks")}><ListChecks size={14} /> Set weekly tasks</button>
         </aside>
 
         <aside className="side">
@@ -3360,8 +3360,8 @@ function TodayTab({ db, updateSlice, onNavigate, personal }) {
   );
 }
 
-// Shared between TodayTab's "This week's tasks" panel and WeeklyReviewTab's
-// task-setting section. Deliberately reads/writes only db.weeklyPlanner —
+// Shared between TodayTab's "This week's tasks" panel and WeeklyTasksTab,
+// where tasks are set. Deliberately reads/writes only db.weeklyPlanner —
 // no reference to computeConsistencyStreak, streakTone, or
 // STREAK_TONE_COLORS anywhere in this component, per the "explicitly
 // independent of streak logic" requirement.
@@ -5640,6 +5640,31 @@ function SearchTab({ db }) {
 }
 
 /* ============================================================
+   WEEKLY TASKS — its own page beside Today, for all three sections. Weekly
+   Review (UPSC) only reports the counts.
+   ============================================================ */
+function WeeklyTasksTab({ db, updateSlice }) {
+  const thisWeek = weekStartISO(todayISO());
+  const [weekOf, setWeekOf] = useState(thisWeek);
+  return (
+    <div className="ucc-card">
+      <div className="ucc-flex between wrap" style={{ marginBottom: 10 }}>
+        <h3 style={{ margin: 0 }}>{fmtDateLong(weekOf)} – {fmtDateLong(addDaysISO(weekOf, 6))}</h3>
+        <div className="ucc-flex">
+          {weekOf !== thisWeek && <button className="ucc-btn ghost" onClick={() => setWeekOf(thisWeek)}>This week</button>}
+          <IconBtn icon={ChevronLeft} onClick={() => setWeekOf(w => addDaysISO(w, -7))} title="Previous week" />
+          <IconBtn icon={ChevronRightIcon} onClick={() => setWeekOf(w => addDaysISO(w, 7))} title="Next week" />
+        </div>
+      </div>
+      <p className="ucc-tiny" style={{ marginBottom: 12 }}>
+        These tasks show on Today all week. Any left over count as not completed once the week ends.
+      </p>
+      <WeeklyTaskPanel key={weekOf} db={db} updateSlice={updateSlice} weekStart={weekOf} allowAdd />
+    </div>
+  );
+}
+
+/* ============================================================
    WEEKLY REVIEW
    ============================================================ */
 function WeeklyReviewTab({ db, updateSlice }) {
@@ -5775,26 +5800,6 @@ function WeeklyReviewTab({ db, updateSlice }) {
             <IconBtn icon={ChevronRightIcon} onClick={() => setWeekOf(w => addDaysISO(w, 7))} title="Next week" />
           </div>
         </div>
-      </div>
-
-      {/* Weekly Task Planner — shares the same weekOf cursor and nav as
-          the journal card above it (Monday-start), so it folds into the
-          same weekly review/report instead of running on its own Sun-Sat
-          cursor (changed from the original Sep 11 spec at Sarvesh's
-          request, Sep 13, specifically to enable that). The interactive
-          add/check/skip controls stay ucc-no-print — the resulting
-          Completed/Not Completed/Skipped counts feed statsRows above,
-          which the stat grid and printed/emailed report both already
-          render. */}
-      <div className="ucc-card ucc-no-print">
-        <div className="ucc-flex" style={{ gap: 6, marginBottom: 4 }}>
-          <ListChecks size={18} />
-          <h3 style={{ margin: 0 }}>Weekly task planner</h3>
-        </div>
-        <p className="ucc-tiny" style={{ marginTop: -4, marginBottom: 12 }}>
-          Tasks for week of {fmtDateLong(weekOf)} – {fmtDateLong(addDaysISO(weekOf, 6))}. Set the coming week's tasks here; they'll show up in Today's Tasks panel all week, and any left over get logged Not Completed once the week ends. Use the nav above to switch weeks.
-        </p>
-        <WeeklyTaskPanel db={db} updateSlice={updateSlice} weekStart={weekOf} allowAdd />
       </div>
 
       <div className="ucc-print-area">
@@ -6468,6 +6473,7 @@ function ImportExportTab({ db, updateSlice, personal }) {
 // unchanged from before sections existed.
 const TABS = [
   { id: "today", section: "today", label: "Today", icon: Home },
+  { id: "weeklyTasks", section: "today", label: "Weekly Tasks", icon: ListChecks },
   { id: "diary", section: "personal", label: "Diary", icon: NotebookPen },
   { id: "bookJournal", section: "personal", label: "Book Journal", icon: BookOpen },
   { id: "health", section: "personal", label: "Health", icon: Activity },
@@ -6530,10 +6536,12 @@ function Dashboard({ session }) {
     setLastTab(prev => ({ ...prev, [TABS.find(t => t.id === id).section]: id }));
     window.scrollTo(0, 0);
   }
-  const openSection = id => go(lastTab[id] || tabsIn(id)[0].id);
+  // Today always opens the Today page itself, not Weekly Tasks.
+  const openSection = id => go((id !== "today" && lastTab[id]) || tabsIn(id)[0].id);
 
   let body = null;
   if (tab === "today") body = <TodayTab db={db} updateSlice={updateSlice} onNavigate={go} personal={personal} />;
+  else if (tab === "weeklyTasks") body = <WeeklyTasksTab db={db} updateSlice={updateSlice} />;
   else if (tab === "diary") body = <DiaryTab personal={personal} dateISO={diaryDate} setDateISO={setDiaryDate} addDays={addDaysISO} formatDate={fmtDateLong} today={todayISO()} />;
   else if (tab === "bookJournal") body = <BookJournalTab db={db} updateSlice={updateSlice} />;
   else if (tab === "health") body = <HealthTab db={db} updateSlice={updateSlice} />;
@@ -6573,14 +6581,13 @@ function Dashboard({ session }) {
         <nav className="ucc-nav" aria-label="Main">
           <div className="ucc-nav-brand"><BrandMark /><h1>{APP_NAME}</h1></div>
           <ul className="ucc-nav-list">
-            {SECTIONS.filter(s => s.id !== "app").map(s => (
+            {tabsIn("today").map(t => <li key={t.id}>{navButton(t)}</li>)}
+            {SECTIONS.filter(s => s.id !== "app" && s.id !== "today").map(s => (
               <li key={s.id}>
-                {s.id === "today" ? navButton(TABS[0]) : (
-                  <button className={section === s.id ? "open" : ""} aria-expanded={section === s.id} onClick={() => section !== s.id && openSection(s.id)}>
-                    <s.icon size={17} /> {s.label}
-                  </button>
-                )}
-                {s.id !== "today" && section === s.id && <ul>{tabsIn(s.id).map(t => <li key={t.id}>{navButton(t)}</li>)}</ul>}
+                <button className={section === s.id ? "open" : ""} aria-expanded={section === s.id} onClick={() => section !== s.id && openSection(s.id)}>
+                  <s.icon size={17} /> {s.label}
+                </button>
+                {section === s.id && <ul>{tabsIn(s.id).map(t => <li key={t.id}>{navButton(t)}</li>)}</ul>}
               </li>
             ))}
           </ul>
