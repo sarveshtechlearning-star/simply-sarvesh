@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
-  addMonths, DEFAULT_EMERGENCY_MONTHS, emiFor, EXPENSE_CATEGORIES, expensesFor, financeSummary, loanSchedule, monthOf, num, rupees, SAVING_TYPES, WEDDING_CATEGORIES,
+  addMonths, DEFAULT_EMERGENCY_MONTHS, emiFor, EXPENSE_CATEGORIES, expensesFor, financeSummary, loanSchedule, monthOf, num, PREPAYMENT_EFFECTS, prepaymentSavings, rupees, SAVING_TYPES, WEDDING_CATEGORIES,
 } from "./finance.js";
 
 const monthName = (m, style = "long") => new Date(`${m}-01T00:00`).toLocaleDateString("en-IN", { month: style, year: "numeric" });
@@ -206,40 +206,68 @@ function Savings({ db, updateSlice, today, Tracker }) {
   );
 }
 
-// What is owed after each EMI. Text sits outside the stretched SVG so it stays
-// readable; point or tap anywhere to read one month.
-function BalanceChart({ schedule: s }) {
+// What is owed after each EMI and prepayment. Text sits outside the stretched
+// SVG so it stays readable; point or tap anywhere to read one month.
+function BalanceChart({ schedule: s, plain }) {
   const [at, setAt] = useState(null);
-  const k = at ?? s.paid, x = i => i / s.months * 100, y = b => 100 - b / s.balances[0] * 100;
-  const line = s.balances.map((b, i) => `${x(i)},${y(b)}`).join(" ");
+  const q = at ?? s.now, end = Math.max(s.points.at(-1).x, plain ? plain.months : 0);
+  const x = v => v / end * 100, y = owed => 100 - owed / s.borrowed * 100;
+  // A prepayment drops straight down on its day.
+  const line = s.points.flatMap((v, i) => [...(v.prepayment ? [`${x(v.x)},${y(s.points[i - 1].owed)}`] : []), `${x(v.x)},${y(v.owed)}`]).join(" ");
   const move = e => {
-    const box = e.currentTarget.getBoundingClientRect();
-    setAt(Math.min(s.months, Math.max(0, Math.round((e.clientX - box.left) / box.width * s.months))));
+    const box = e.currentTarget.getBoundingClientRect(), want = (e.clientX - box.left) / box.width * end;
+    setAt(s.points.reduce((a, b) => (Math.abs(b.x - want) <= Math.abs(a.x - want) ? b : a)));
   };
-  const when = k === 0 ? "Before the first EMI" : `After EMI ${k} of ${s.months}, ${monthName(addMonths(s.startMonth, k - 1), "short")}`;
+  const when = !q.date ? "Before the first EMI" : q.prepayment ? `After your prepayment on ${dayName(q.date)}` : `After EMI ${q.emis} of ${s.months}, ${monthName(monthOf(q.date), "short")}`;
   return (
     <>
-      <p className="ucc-chartread"><strong>{rupees(s.balances[k])} owed</strong> {when}{k === s.paid ? " (today)" : ""}</p>
-      <div className="ucc-balance" role="img" aria-label={`Amount owed falls from ${rupees(s.balances[0])} to zero by ${dayName(s.endDate)}. ${rupees(s.outstanding)} is owed today.`}
+      <p className="ucc-chartread"><strong>{rupees(q.owed)} owed</strong> {when}{q === s.now ? " (today)" : ""}</p>
+      {plain && <p className="ucc-chartread ucc-key"><span><i className="line" /> With prepayments</span><span><i className="line plain" /> Without</span></p>}
+      <div className="ucc-balance" role="img" aria-label={`Amount owed falls from ${rupees(s.borrowed)} to zero by ${dayName(s.endDate)}. ${rupees(s.outstanding)} is owed today.`}
         onPointerMove={move} onPointerDown={move} onPointerLeave={() => setAt(null)}>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <polygon points={`0,100 ${line} 100,100`} />
+          <polygon points={`0,100 ${line} ${x(s.points.at(-1).x)},100`} />
+          {plain && <polyline className="plain" points={plain.points.map(v => `${x(v.x)},${y(v.owed)}`).join(" ")} />}
           <polyline points={line} />
         </svg>
-        <i className="rule" style={{ left: `${x(k)}%` }} />
-        <i className="dot" style={{ left: `${x(k)}%`, top: `${y(s.balances[k])}%` }} />
+        <i className="rule" style={{ left: `${x(q.x)}%` }} />
+        <i className="dot" style={{ left: `${x(q.x)}%`, top: `${y(q.owed)}%` }} />
       </div>
-      <div className="ucc-axis"><span>{monthName(s.startMonth, "short")}</span><span>{monthName(s.endDate.slice(0, 7), "short")}</span></div>
+      <div className="ucc-axis"><span>{monthName(s.startMonth, "short")}</span><span>{monthName(monthOf(plain && plain.endDate > s.endDate ? plain.endDate : s.endDate), "short")}</span></div>
     </>
   );
 }
 
-function YearChart({ years }) {
+function Prepayments({ loan, saved, today, updateSlice, Tracker }) {
+  const months = saved?.months || 0;
+  return (
+    <div className="ucc-card">
+      <h3>Prepayments</h3>
+      <p className="ucc-tiny">Add any extra amount you pay towards this loan, apart from the EMI. "Finish sooner" keeps your EMI the same. "Lower my EMI" keeps the end date about the same. You can add a future date to see what it would save.</p>
+      {saved && (
+        <p style={{ margin: "0 0 12px" }}>
+          <strong>Your prepayments save {rupees(saved.interest)} in interest{months > 0 ? ` and finish the loan ${months} month${months === 1 ? "" : "s"} early` : ""}.</strong> Bank prepayment charges aren't included.
+        </p>
+      )}
+      <Tracker key={loan.id} hideReorder records={loan.prepayments || []} emptyMessage="No prepayments yet."
+        setRecords={u => updateSlice("loans", prev => prev.map(l => (l.id === loan.id ? { ...l, prepayments: u(l.prepayments || []) } : l)))}
+        columns={[
+          { key: "date", label: "Date", type: "date", width: 120 },
+          money("amount", "Amount (₹)"),
+          { key: "effect", label: "What it does", type: "select", options: PREPAYMENT_EFFECTS, width: 150 },
+          { key: "notes", label: "Notes", type: "textarea", width: 260 },
+        ]}
+        newRecord={() => ({ date: today, amount: "", effect: PREPAYMENT_EFFECTS[0], notes: "" })} />
+    </div>
+  );
+}
+
+function YearChart({ years, prepaid }) {
   const max = Math.max(...years.map(y => y.principal + y.interest));
   const step = Math.ceil(years.length / 8);
   return (
     <>
-      <p className="ucc-chartread ucc-key"><span><i /> Principal</span><span><i className="interest" /> Interest</span></p>
+      <p className="ucc-chartread ucc-key"><span><i /> {prepaid ? "Principal and prepayments" : "Principal"}</span><span><i className="interest" /> Interest</span></p>
       <div className="ucc-years" aria-hidden="true">
         {years.map((y, i) => (
           <div key={y.year} title={`${y.year}: ${rupees(y.principal)} principal, ${rupees(y.interest)} interest`}>
@@ -255,7 +283,7 @@ function YearChart({ years }) {
         <summary>See the numbers year by year</summary>
         <div style={{ overflowX: "auto" }}>
           <table className="ucc-table">
-            <thead><tr><th>Year</th><th>Principal</th><th>Interest</th><th>Owed at year end</th></tr></thead>
+            <thead><tr><th>Year</th><th>{prepaid ? "Principal and prepayments" : "Principal"}</th><th>Interest</th><th>Owed at year end</th></tr></thead>
             <tbody>{years.map(y => <tr key={y.year}><td>{y.year}</td><td>{rupees(y.principal)}</td><td>{rupees(y.interest)}</td><td>{rupees(y.left)}</td></tr>)}</tbody>
           </table>
         </div>
@@ -264,13 +292,14 @@ function YearChart({ years }) {
   );
 }
 
-function LoanDetails({ loans, today }) {
+function LoanDetails({ loans, today, ...rest }) {
   const [id, setId] = useState(null);
   const ready = loans.map(l => ({ loan: l, s: loanSchedule(l, today) })).filter(x => x.s);
   if (!ready.length) {
-    return loans.length > 0 && <div className="ucc-card"><p className="ucc-tiny" style={{ margin: 0 }}>Fill in Borrowed, Interest, Months and First EMI on for a loan to see its charts here.</p></div>;
+    return loans.length > 0 && <div className="ucc-card"><p className="ucc-tiny" style={{ margin: 0 }}>Fill in Borrowed, Interest, Months and First EMI on for a loan to see its charts and add prepayments here.</p></div>;
   }
   const { loan, s } = ready.find(x => x.loan.id === id) || ready.find(x => x.loan.status !== "Closed") || ready[0];
+  const saved = prepaymentSavings(loan, today);
   return (
     <>
       {ready.length > 1 && (
@@ -282,20 +311,21 @@ function LoanDetails({ loans, today }) {
       )}
       <div className="ucc-card">
         <h3>{loan.lender || "Untitled loan"}</h3>
-        <Meter value={s.principalPaid} target={s.balances[0]}>
-          {s.paid} of {s.months} EMIs paid. {rupees(s.principalPaid)} of the {rupees(s.balances[0])} principal is paid back.
+        <Meter value={s.principalPaid} target={s.borrowed}>
+          {s.paid} of {s.months} EMIs paid. {rupees(s.principalPaid)} of the {rupees(s.borrowed)} principal is paid back{s.prepaid > 0 ? `, including ${rupees(s.prepaid)} in prepayments` : ""}.
         </Meter>
         <Stats>
           <Stat value={rupees(s.emi)} label="EMI" />
           <Stat value={rupees(s.outstanding)} label="Principal still owed" />
           <Stat value={rupees(s.interestPaid)} label="Interest paid so far" />
           <Stat value={rupees(s.interestLeft)} label="Interest still to come" />
-          <Stat value={rupees(s.emi * s.months)} label="You'll pay in total" />
+          <Stat value={rupees(s.borrowed + s.interestTotal)} label="You'll pay in total" />
         </Stats>
       </div>
+      <Prepayments loan={loan} saved={saved} today={today} {...rest} />
       <div className="ucc-moneycols">
-        <div className="ucc-card"><h3>How the loan goes down</h3><BalanceChart key={loan.id} schedule={s} /></div>
-        <div className="ucc-card"><h3>What your EMIs pay for each year</h3><YearChart years={s.years} /></div>
+        <div className="ucc-card"><h3>How the loan goes down</h3><BalanceChart key={loan.id} schedule={s} plain={saved?.plain} /></div>
+        <div className="ucc-card"><h3>What your EMIs pay for each year</h3><YearChart years={s.years} prepaid={!!saved} /></div>
       </div>
     </>
   );
@@ -319,7 +349,7 @@ function Loans({ db, updateSlice, today, Tracker }) {
       </Stats>
       <div className="ucc-card">
         <h3>Loans</h3>
-        <p className="ucc-tiny">Fill in Borrowed, Interest, Months and First EMI on. The EMI, amount still owed and end date are then calculated, assuming every EMI is paid on time. Don't write account numbers here.</p>
+        <p className="ucc-tiny">Fill in Borrowed, Interest, Months and First EMI on. The EMI, amount still owed and end date are then calculated, assuming every EMI is paid on time. Add prepayments below the table. Don't write account numbers here.</p>
         <Tracker records={db.loans} setRecords={u => updateSlice("loans", u)}
           columns={[
             { key: "lender", label: "Loan", width: 170 },
@@ -327,7 +357,7 @@ function Loans({ db, updateSlice, today, Tracker }) {
             { key: "rate", label: "Interest (% a year)", type: "number", width: 90 },
             { key: "months", label: "Months", type: "number", width: 80 },
             { key: "startDate", label: "First EMI on", type: "date", width: 120 },
-            calculated("emi", "EMI (₹)", "number", r => { const e = emiFor(r); return e === null ? null : strong(rupees(e)); }),
+            calculated("emi", "EMI (₹)", "number", r => { const e = loanSchedule(r, today)?.emi ?? emiFor(r); return e === null ? null : strong(rupees(e)); }),
             calculated("outstanding", "Still owed (₹)", "number", r => { const s = loanSchedule(r, today); return s && strong(rupees(s.outstanding)); }),
             calculated("endDate", "Ends on", "date", r => { const s = loanSchedule(r, today); return s && strong(dayName(s.endDate)); }),
             { key: "status", label: "Status", type: "select", options: ["Open", "Closed"], width: 95 },
@@ -335,7 +365,7 @@ function Loans({ db, updateSlice, today, Tracker }) {
           ]}
           newRecord={() => ({ lender: "", borrowed: "", rate: "", months: "", startDate: "", emi: "", outstanding: "", endDate: "", status: "Open", notes: "" })} />
       </div>
-      <LoanDetails loans={db.loans} today={today} />
+      <LoanDetails loans={db.loans} today={today} updateSlice={updateSlice} Tracker={Tracker} />
     </>
   );
 }

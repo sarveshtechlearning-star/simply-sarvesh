@@ -329,6 +329,8 @@ const CSS = `
   .ucc-balance{position:relative; height:200px; border-bottom:1px solid var(--line-strong); cursor:crosshair; touch-action:pan-y;}
   .ucc-balance svg{display:block; width:100%; height:100%; overflow:visible;}
   .ucc-balance polygon{fill:var(--accent); opacity:.1;} .ucc-balance polyline{fill:none; stroke:var(--accent); stroke-width:2; vector-effect:non-scaling-stroke;}
+  .ucc-balance polyline.plain{stroke:#4f7fc4; stroke-dasharray:5 4;}
+  .ucc-key i.line{height:0; width:18px; border-radius:0; vertical-align:middle; background:none; border-top:2px solid var(--accent);} .ucc-key i.plain{border-top:2px dashed #4f7fc4;}
   .ucc-balance .rule{position:absolute; top:0; bottom:0; width:1px; background:var(--line-strong);}
   .ucc-balance .dot{position:absolute; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; background:var(--accent); border:2px solid var(--surface);}
   .ucc-axis{display:flex; justify-content:space-between; margin-top:6px; font-size:13px; color:var(--ink-muted);}
@@ -6249,7 +6251,8 @@ function ImportExportTab({ db, updateSlice, personal }) {
   function exportAllExcel() {
     const wb = XLSX.utils.book_new();
     STORAGE_KEYS.filter(k => Array.isArray(db[k])).forEach(k => {
-      const clean = db[k].map(({ history, ...rest }) => rest);
+      const clean = db[k].map(({ history, ...rest }) => (rest.prepayments
+        ? { ...rest, prepayments: rest.prepayments.map(e => `${e.date}: ${e.amount} (${e.effect})`).join("; ") } : rest));
       const ws = XLSX.utils.json_to_sheet(clean.length ? clean : [{}]);
       XLSX.utils.book_append_sheet(wb, ws, k.slice(0, 31));
     });

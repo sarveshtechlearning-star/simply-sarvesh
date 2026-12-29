@@ -38,50 +38,86 @@ export function weddingTotals(rows) {
 const given = v => v !== "" && v != null && Number.isFinite(Number(v));
 
 // EMI for a reducing-balance loan. Null until amount, interest and months are
-// all filled in; interest of 0 is a real answer (a no-cost EMI).
+// all filled in (50 years at most, so a typo can't hang the page); interest of 0 is a real answer (a no-cost EMI).
 export function emiFor(loan) {
   const p = num(loan.borrowed), n = Math.round(num(loan.months)), r = num(loan.rate) / 1200;
-  if (!(p > 0 && n > 0 && given(loan.rate) && r >= 0)) return null;
+  if (!(p > 0 && n > 0 && n <= 600 && given(loan.rate) && r >= 0)) return null;
   return r === 0 ? p / n : p * r / (1 - (1 + r) ** -n);
 }
 
-// The whole schedule, or null without a first EMI date. `balances[k]` is what
-// is owed after k EMIs. EMIs count as paid once their date arrives.
-export function loanSchedule(loan, today) {
-  const emi = emiFor(loan), start = loan.startDate;
-  if (emi === null || !/^\d{4}-\d{2}-\d{2}$/.test(start || "")) return null;
-  const p = num(loan.borrowed), n = Math.round(num(loan.months)), r = num(loan.rate) / 1200;
-  const balances = [p], years = [];
-  for (let k = 1; k <= n; k++) {
-    const interest = balances[k - 1] * r, principal = emi - interest;
-    balances.push(k === n ? 0 : balances[k - 1] - principal);
-    const year = addMonths(monthOf(start), k - 1).slice(0, 4);
-    if (years.at(-1)?.year !== year) years.push({ year, principal: 0, interest: 0, left: 0 });
+export const PREPAYMENT_EFFECTS = ["Finish sooner", "Lower my EMI"];
+const isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(v || "");
+const dayNumber = iso => { const [y, m, d] = iso.split("-").map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
+// Same day each month; the 31st falls on the last day of a shorter month.
+function sameDay(start, n) {
+  const month = addMonths(monthOf(start), n), [y, m] = month.split("-").map(Number);
+  return `${month}-${String(Math.min(Number(start.slice(8)), new Date(y, m, 0).getDate())).padStart(2, "0")}`;
+}
+const emisLeft = (owed, emi, r) => Math.max(1, Math.ceil((r === 0 ? owed / emi : -Math.log(1 - owed * r / emi) / Math.log(1 + r)) - 1e-6));
+
+// The whole schedule, or null without a first EMI date. EMIs and prepayments
+// count as paid once their date arrives, so future ones show as a plan.
+// `points` is what is owed after each of them; `x` is its place in months.
+// A prepayment saves interest from its own day, not from the next month.
+export function loanSchedule(loan, today, prepayments = loan.prepayments || []) {
+  const first = emiFor(loan), start = loan.startDate;
+  if (first === null || !isDate(start)) return null;
+  const p = num(loan.borrowed), planned = Math.round(num(loan.months)), r = num(loan.rate) / 1200;
+  const extra = prepayments.filter(e => isDate(e.date) && num(e.amount) > 0).sort((a, b) => a.date.localeCompare(b.date));
+  let owed = p, emi = first, last = planned, k = 0, interest = 0, prepaid = 0;
+  const points = [{ x: 0, date: "", emis: 0, owed, emi, interest, prepaid }], years = [];
+  const add = (x, date, principal, cost, prepayment) => {
+    owed = owed - principal < 0.005 ? 0 : owed - principal;
+    interest += cost;
+    if (years.at(-1)?.year !== date.slice(0, 4)) years.push({ year: date.slice(0, 4), principal: 0, interest: 0, left: 0 });
     const y = years.at(-1);
-    y.principal += principal; y.interest += interest; y.left = balances[k];
-  }
-  const [sy, sm, sd] = start.split("-").map(Number), [ty, tm, td] = today.split("-").map(Number);
-  // An EMI due on the 31st falls on the last day of a shorter month.
-  const due = Math.min(sd, new Date(ty, tm, 0).getDate());
-  const paid = Math.min(n, Math.max(0, (ty - sy) * 12 + (tm - sm) + (td >= due ? 1 : 0)));
-  const principalPaid = p - balances[paid], interestPaid = emi * paid - principalPaid, interestTotal = emi * n - p;
-  const last = addMonths(monthOf(start), n - 1), [ly, lm] = last.split("-").map(Number);
-  return {
-    emi, months: n, paid, balances, years, outstanding: balances[paid], principalPaid, interestPaid, interestTotal,
-    interestLeft: interestTotal - interestPaid, startMonth: monthOf(start),
-    endDate: `${last}-${String(Math.min(sd, new Date(ly, lm, 0).getDate())).padStart(2, "0")}`,
+    y.principal += principal; y.interest += cost; y.left = owed;
+    points.push({ x, date, emis: k, owed, emi, interest, prepaid, prepayment });
   };
+  while (owed > 0) {
+    const from = sameDay(start, k - 1), due = sameDay(start, k), days = dayNumber(due) - dayNumber(from);
+    let cost = owed * r;
+    while (owed > 0 && extra.length && extra[0].date < due) {
+      const e = extra.shift(), amount = Math.min(num(e.amount), owed);
+      const unused = Math.min(1, Math.max(0, (dayNumber(due) - dayNumber(e.date)) / days));
+      cost -= amount * r * unused;
+      prepaid += amount;
+      if (e.effect === "Lower my EMI" && amount < owed) {
+        const left = Math.min(last - k, emisLeft(owed, emi, r)), after = owed - amount;
+        emi = r === 0 ? after / left : after * r / (1 - (1 + r) ** -left);
+        last = k + left;
+      }
+      // Clearing the loan early also settles the interest built up so far.
+      add(k + 1 - unused, e.date, amount, amount === owed ? cost : 0, true);
+    }
+    if (!owed) break;
+    k += 1;
+    add(k, due, k === last ? owed : Math.min(owed, emi - cost), cost, false);
+  }
+  const now = points.findLast(q => !q.date || q.date <= today), end = points.at(-1);
+  return {
+    emi: now.emi, months: k, planned, paid: now.emis, points, now, years, borrowed: p, outstanding: now.owed, prepaid: now.prepaid,
+    principalPaid: p - now.owed, interestPaid: now.interest, interestTotal: end.interest, interestLeft: end.interest - now.interest,
+    startMonth: monthOf(start), endDate: end.date,
+  };
+}
+
+// What the prepayments change, against the same loan without any.
+export function prepaymentSavings(loan, today) {
+  const s = loanSchedule(loan, today), plain = loanSchedule(loan, today, []);
+  if (!s || !s.points.some(q => q.prepayment)) return null;
+  return { plain, interest: plain.interestTotal - s.interestTotal, months: plain.months - s.months };
 }
 
 // Calculated figures win; typed ones are used only where a loan's details
 // aren't complete enough to calculate.
 export function loanFigures(loan, today) {
   const s = loanSchedule(loan, today);
-  return { schedule: s, emi: emiFor(loan) ?? num(loan.emi), outstanding: s ? s.outstanding : num(loan.outstanding) };
+  return { schedule: s, emi: s ? s.emi : emiFor(loan) ?? num(loan.emi), outstanding: s ? s.outstanding : num(loan.outstanding) };
 }
 
 export function loanTotals(rows, today) {
-  const open = rows.filter(r => r.status !== "Closed").map(r => loanFigures(r, today)).filter(f => !f.schedule || f.schedule.paid < f.schedule.months);
+  const open = rows.filter(r => r.status !== "Closed").map(r => loanFigures(r, today)).filter(f => !f.schedule || f.outstanding > 0);
   return { count: open.length, outstanding: sum(open, "outstanding"), emi: sum(open, "emi") };
 }
 
