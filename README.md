@@ -147,3 +147,14 @@ rest of the app is unaffected.
 - Single Pager PDFs (if you set up Google Drive — see section 5) are
   uploaded straight from your browser to your Drive and fetched fresh on
   each download; Supabase only ever stores the Drive file's id and name.
+
+## Phone notifications (optional)
+
+1. Run `supabase/migrations/20261230_push_reminders.sql`.
+2. Deploy the function: `supabase functions deploy send-reminders --no-verify-jwt`
+   (it checks its callers itself).
+3. In the SQL editor, tell the job where the function is:
+   `update public.push_config set function_url = 'https://<project-ref>.supabase.co/functions/v1/send-reminders';`
+
+Then open the phone app and tap **Turn on reminders**. The signing keys are made
+on the first run and stay in the database.

@@ -212,6 +212,16 @@ summary will do.
     formerly `updateBlock` in `App.jsx`) and `src/google.js` (sign-in script and
     Calendar + Tasks sync). The phone saves each task's Google ids as they
     arrive, so closing the app midway does not lead to duplicates.
+  - **Notifications (Dec 30, 2026, at Sarvesh's request)**: one 5 minutes before
+    each planned task and one at 10:00 and 20:30 to check in. A `pg_cron` job
+    calls the Edge Function `supabase/functions/send-reminders` every minute,
+    only while a phone is in `push_subscriptions`. `due.js` (pure, tested)
+    decides what is due; `push_sent` stops repeats; `push_config` holds the
+    signing keys and the job's secret, for the server only, and never belongs
+    in the repo. It reads plans and Hard day, never journal text. Done, skipped
+    and hard-day tasks stay quiet. A web app can't ring like an alarm clock.
+    `public/m/sw.js` only shows notifications: it caches nothing, keep it so.
+    Merging does not deploy the function; deploy it to Supabase separately.
   - Rows added from the phone are never "Completed", as that needs a PDF.
   - `src/plan.js` and `src/options.js` hold rules and choices both apps use.
 - **Saving between devices (`src/kvSync.js`, Dec 29, 2026)**: `useDB` and the
@@ -1387,7 +1397,7 @@ present in `App.jsx` before inventing new ones.
 
 The repository has **no linter or CI/CD configuration**. `npm test` (Node's
 built-in runner, no dependency) covers only `src/routine.js`, `src/finance.js`, `src/habits.js`, `src/appName.js`,
-`src/saver.js`, `src/diaryLock.js`, `src/importJson.js`, `src/kvSync.js` and `src/phone/entries.js`; `App.jsx` has no tests. Validate changes with `npm test` and
+`src/saver.js`, `src/diaryLock.js`, `src/importJson.js`, `src/kvSync.js` `src/phone/entries.js` and `supabase/functions/send-reminders/due.js`; `App.jsx` has no tests. Validate changes with `npm test` and
 `npm run build` at minimum, plus manual/logical review of the affected feature. Do not claim
 a change was "tested" if it wasn't. If a test/lint setup is added later,
 this section must be updated to reflect it, and agents should use it.
