@@ -6,6 +6,9 @@ export function shiftDay(iso, n) {
   const [y, m, d] = iso.split("-").map(Number), t = new Date(y, m - 1, d + n);
   return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
 }
+export const GOALS = [7, 6, 5, 4, 3, 2, 1];
+export const goalText = n => (n === 7 ? "Every day" : `${n} day${n === 1 ? "" : "s"} a week`);
+export const addHabitQuestion = (name, goal) => `Add "${name}", ${goalText(Number(goal)).toLowerCase()}? You can't change the name or goal after this.`;
 export const goalOf = habit => Math.min(7, Math.max(1, Math.round(Number(habit.goal)) || 7));
 export const toggleDay = (habit, day) => {
   const done = habit.done || [];

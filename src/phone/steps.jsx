@@ -5,7 +5,7 @@ import { DAY_TYPES, initDayPlan, nextTaskDefaultTime } from "../plan.js";
 import { ENERGY_LEVELS, GS_PAPER_SHORT_TO_LONG, MENTAL_ACTIVITIES, MOODS, SKIP_REASONS } from "../options.js";
 import { EXPENSE_CATEGORIES, num, rupees } from "../finance.js";
 import { DiaryBox, DiaryGate } from "../personal.jsx";
-import { goalOf, streakOf } from "../habits.js";
+import { addHabitQuestion, goalOf, GOALS, goalText, streakOf } from "../habits.js";
 import { dayFor, nextClassNumber, STUDY, studyRow, subjectOptions } from "./entries.js";
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -153,25 +153,39 @@ export function TasksStep({ db, save, personal, day }) {
   );
 }
 
-// Only today can be ticked, as in the web app.
+// Only today can be ticked, and a habit is fixed once added, as in the web app.
 export function HabitsStep({ db, save, day }) {
   const today = () => dayFor("morning", new Date());
   const [late, setLate] = useState(day !== today());
+  const [name, setName] = useState(""), [goal, setGoal] = useState("7");
+  function add(e) {
+    e.preventDefault();
+    const text = name.trim();
+    if (!text || !window.confirm(addHabitQuestion(text, goal))) return;
+    save("habits", "addRow", { row: { id: uid(), name: text, goal, done: [] } });
+    setName(""); setGoal("7");
+  }
   return (
     <section>
-      {late && <p>It's past midnight. Habits can only be ticked on the day itself, so these are locked.</p>}
+      {!db.habits.length && <p>No habits yet. Add your first one here, then tick it each day.</p>}
+      {late && db.habits.length > 0 && <p>It's past midnight. Habits can only be ticked on the day itself, so these are locked.</p>}
       <ul className="list">
         {db.habits.map(h => {
           const on = (h.done || []).includes(day), streak = streakOf(h, day).text;
           return (
             <li key={h.id}>
               <button className="bigtick" aria-pressed={on} disabled={late} onClick={() => (day === today() ? save("habits", "habit", { id: h.id, day, on: !on }) : setLate(true))}>
-                <i>{on && <Check size={18} strokeWidth={3} />}</i><span><b>{h.name}</b>{streak || (goalOf(h) === 7 ? "Every day" : `${goalOf(h)} days a week`)}</span>
+                <i>{on && <Check size={18} strokeWidth={3} />}</i><span><b>{h.name}</b>{streak || goalText(goalOf(h))}</span>
               </button>
             </li>
           );
         })}
       </ul>
+      <h2>Add a habit</h2>
+      <form onSubmit={add}>
+        <label>How often<select value={goal} onChange={e => setGoal(e.target.value)}>{GOALS.map(n => <option key={n} value={n}>{goalText(n)}</option>)}</select></label>
+        <div className="addrow"><input aria-label="New habit" placeholder="Like drink water" value={name} onChange={e => setName(e.target.value)} /><button className="btn" disabled={!name.trim()}>Add</button></div>
+      </form>
     </section>
   );
 }
