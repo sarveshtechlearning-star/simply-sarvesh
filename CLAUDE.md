@@ -196,13 +196,16 @@ summary will do.
   own. The goal is 5 minutes in the morning and 5 in the evening, with the web
   app opened weekly to review. So every step can be passed with Next, and
   topics, PDFs and tables stay in the web app; don't add them here. Morning:
-  wake, plan, diary. Evening: tasks, habits, study, body and mind, money, diary.
+  wake, plan, habits, diary. Evening: tasks, habits, study, body and mind, money, diary.
   - `entries.js` (pure, tested) holds everything the phone can save, as plain
     data that is safe to apply twice. Unsent entries wait in `localStorage`
     until saved; diary text never does. If a tracker's columns change in
     `App.jsx`, update its `STUDY` row there too.
   - Before 4 am the evening check-in belongs to the day before; habits are then
     locked, because only today can be ticked.
+  - Habits is in both check-ins and always shows, even with no habits (Dec
+    30, 2026); hiding it when empty looked like a bug. The phone only ticks:
+    Sarvesh does not want adding habits there, so that stays in the web app.
   - Rows added from the phone are never "Completed", as that needs a PDF.
   - `src/plan.js` and `src/options.js` hold rules and choices both apps use.
 - **Saving between devices (`src/kvSync.js`, Dec 29, 2026)**: `useDB` and the

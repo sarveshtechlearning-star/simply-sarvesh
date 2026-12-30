@@ -159,7 +159,8 @@ export function HabitsStep({ db, save, day }) {
   const [late, setLate] = useState(day !== today());
   return (
     <section>
-      {late && <p>It's past midnight. Habits can only be ticked on the day itself, so these are locked.</p>}
+      {!db.habits.length && <p>No habits yet. Add them from Habits in the full app, and they will show here to tick.</p>}
+      {late && db.habits.length > 0 && <p>It's past midnight. Habits can only be ticked on the day itself, so these are locked.</p>}
       <ul className="list">
         {db.habits.map(h => {
           const on = (h.done || []).includes(day), streak = streakOf(h, day).text;

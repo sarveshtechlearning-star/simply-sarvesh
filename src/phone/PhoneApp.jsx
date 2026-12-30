@@ -14,6 +14,7 @@ const STEPS = {
   morning: [
     ["wake", "How did you wake up?", WakeStep],
     ["plan", "What's on today?", PlanStep],
+    ["habits", "Habits", HabitsStep],
     ["diary", "One line for the morning", DiaryStep],
   ],
   evening: [
@@ -62,7 +63,7 @@ function CheckIn({ session }) {
     );
   }
 
-  const steps = STEPS[mode].filter(([id]) => id !== "habits" || db.habits.length > 0);
+  const steps = STEPS[mode];
   const done = step >= steps.length, [, title, Step] = steps[Math.min(step, steps.length - 1)];
   const go = n => setAt(a => ({ ...a, step: n }));
   const states = [entries.status, personal.status];
