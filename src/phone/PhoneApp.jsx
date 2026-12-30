@@ -12,7 +12,7 @@ import { BodyStep, DiaryStep, HabitsStep, MoneyStep, PlanStep, StudyStep, TasksS
 // needs a table or a PDF, stays in the full web app.
 const STEPS = {
   morning: [
-    ["wake", "How did you wake up?", WakeStep],
+    ["wake", "When did you wake up?", WakeStep],
     ["plan", "What's on today?", PlanStep],
     ["habits", "Habits", HabitsStep],
     ["diary", "One line for the morning", DiaryStep],
