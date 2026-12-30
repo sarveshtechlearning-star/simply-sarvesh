@@ -1,8 +1,10 @@
 import React, { useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
-import { addHabitQuestion, doneInWeek, goalOf, GOALS, goalText, shiftDay, streakOf, toggleDay } from "./habits.js";
+import { doneInWeek, goalOf, shiftDay, streakOf, toggleDay } from "./habits.js";
 import { weekDates } from "./routine.js";
 
+const GOALS = [7, 6, 5, 4, 3, 2, 1];
+const goalText = n => (n === 7 ? "Every day" : `${n} day${n === 1 ? "" : "s"} a week`);
 const format = (iso, options) => new Date(`${iso}T00:00`).toLocaleDateString("en-IN", options);
 
 function GoalSelect({ value, onChange, label }) {
@@ -31,7 +33,7 @@ export function HabitsTab({ db, updateSlice, todayISO, uid }) {
   function add(e) {
     e.preventDefault();
     if (!name.trim()) return;
-    if (!window.confirm(addHabitQuestion(name.trim(), goal))) return;
+    if (!window.confirm(`Add "${name.trim()}", ${goalText(Number(goal)).toLowerCase()}? You can't change the name or goal after this.`)) return;
     updateSlice("habits", prev => [...prev, { id: uid(), name: name.trim(), goal, done: [] }]);
     setName(""); setGoal("7");
   }

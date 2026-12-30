@@ -203,9 +203,9 @@ summary will do.
     `App.jsx`, update its `STUDY` row there too.
   - Before 4 am the evening check-in belongs to the day before; habits are then
     locked, because only today can be ticked.
-  - Habits is in both check-ins and always shows, even with no habits, with a
-    form to add one (Dec 30, 2026). Hiding it when empty looked like a bug.
-    Deleting a habit stays in the web app.
+  - Habits is in both check-ins and always shows, even with no habits (Dec
+    30, 2026); hiding it when empty looked like a bug. The phone only ticks:
+    Sarvesh does not want adding habits there, so that stays in the web app.
   - Rows added from the phone are never "Completed", as that needs a PDF.
   - `src/plan.js` and `src/options.js` hold rules and choices both apps use.
 - **Saving between devices (`src/kvSync.js`, Dec 29, 2026)**: `useDB` and the
