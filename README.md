@@ -95,7 +95,7 @@ error if clicked.
 
 ## 6. (Optional) Google Calendar + Tasks sync for Today's Planner
 
-Today's Planner has an **Add to Google Calendar** button that, for each
+Today's Planner, and the plan step of the phone check-in, has an **Add to Google Calendar** button that, for each
 of that day's active tasks (skips breaks and any skipped/dropped slots),
 creates **both**:
 - a real **Calendar event** at that task's actual time slot, and

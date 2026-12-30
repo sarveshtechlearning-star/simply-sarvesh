@@ -12,6 +12,18 @@ test("the check-in that is due, and its day", () => {
   assert.equal(dayFor("morning", at(0, 20)), "2027-01-05");
 });
 
+test("changing a task's time or length moves the later tasks along, once", () => {
+  const day = "2027-01-05", task = (id, time) => ({ id, time, duration: 30, break: 0 });
+  const plans = { [day]: { wakeTime: "06:00", blocks: [task("a", "06:00"), task("b", "06:30"), task("c", "09:00")] } };
+  const times = v => v[day].blocks.map(b => b.time);
+  const later = { kind: "task", day, id: "b", patch: { time: "07:00" } }, longer = { kind: "task", day, id: "a", patch: { duration: 60 } };
+  assert.deepEqual(times(applyEntry(plans, later)), ["06:00", "07:00", "09:30"]);
+  assert.deepEqual(times(applyEntry(plans, longer)), ["06:00", "07:00", "09:30"]);
+  for (const e of [later, longer]) assert.deepEqual(applyEntry(applyEntry(plans, e), e), applyEntry(plans, e));
+  // Ticking a task or saving its Google ids moves nothing.
+  assert.deepEqual(times(applyEntry(plans, { kind: "task", day, id: "a", patch: { done: true, googleSync: { eventId: "x" } } })), times(plans));
+});
+
 test("applying an entry twice changes nothing more", () => {
   const init = { blocks: [] }, day = "2027-01-05";
   const cases = [

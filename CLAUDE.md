@@ -206,6 +206,12 @@ summary will do.
   - Habits is in both check-ins and always shows, even with no habits (Dec
     30, 2026); hiding it when empty looked like a bug. The phone only ticks:
     Sarvesh does not want adding habits there, so that stays in the web app.
+  - The plan step also changes a task's start time and length, finalizes the day
+    and adds it to Google Calendar (Dec 30, 2026, at Sarvesh's request), with the
+    web app's own rules: `changeTask` and `healBackwardTimes` (`src/plan.js`,
+    formerly `updateBlock` in `App.jsx`) and `src/google.js` (sign-in script and
+    Calendar + Tasks sync). The phone saves each task's Google ids as they
+    arrive, so closing the app midway does not lead to duplicates.
   - Rows added from the phone are never "Completed", as that needs a PDF.
   - `src/plan.js` and `src/options.js` hold rules and choices both apps use.
 - **Saving between devices (`src/kvSync.js`, Dec 29, 2026)**: `useDB` and the

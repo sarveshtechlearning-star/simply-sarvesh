@@ -63,6 +63,12 @@ input:not([type=checkbox]),select,textarea{display:block; width:100%; min-height
 .list > li > span{flex:1; min-width:0; overflow-wrap:anywhere;} time{color:var(--muted); font-variant-numeric:tabular-nums;}
 .list > .task{display:block; padding:4px 0;} .task > div:first-child{display:flex; align-items:center;}
 .task > input:not([type=checkbox]){margin:4px 0 12px;}
+.list + p{margin-top:16px;}
+.list > .plan{display:block; padding:6px 0;} .plan > div:first-child{display:flex; align-items:center; gap:12px;}
+.plan input[type=time]{flex:none; width:auto; min-height:46px; margin:0; padding:6px 10px; font-weight:600;}
+.plan .stepper{border:0;}
+.after{margin-top:26px; padding-top:20px; border-top:1px solid var(--line);} .after small{margin:8px 0 16px;} .after p{margin-top:12px;}
+.btn.wide{width:100%;} .btn.ghost{background:#fff; border:1px solid #cfc6dd; color:var(--ink);}
 .name{flex:1; min-width:0; min-height:52px; padding:6px 0; border:0; background:none; text-align:left; overflow-wrap:anywhere;} span.name{display:flex; align-items:center;}
 .tick{width:46px; height:52px; padding:0; border:0; background:none;}
 .tick i,.bigtick i{display:grid; place-items:center; flex:none; width:30px; height:30px; border:2px solid #a598bd; border-radius:50%; color:#fff;}
