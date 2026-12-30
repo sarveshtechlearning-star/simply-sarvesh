@@ -127,9 +127,10 @@ summary will do.
 - **Work section (Dec 29, 2026, at Sarvesh's request)**: Tech Learning is the
   renamed AI Learning (`TechLearningTab`). Its page id and storage key are
   still `aiLearning`, so older entries stay; don't rename the key. Where this
-  document says AI Learning, it means this tracker. Its optional "Notes PDF"
-  column uses `DriveFilesCell` (`folderKey="aiLearning"`) with no
-  `completionRequiresUpload`. Office Tasks and Tech Roadmap are empty pages
+  document says AI Learning, it means this tracker. Its "Notes PDF"
+  column uses `DriveFilesCell` (`folderKey="aiLearning"`), and since Dec 30,
+  2026 (at Sarvesh's request) a row needs that PDF before it can be Completed
+  (`completionRequiresUpload`); typed Notes alone don't count. Office Tasks and Tech Roadmap are empty pages
   (`PlannedTab`) that store nothing; see Section 19.
 - **One look everywhere (Dec 29, 2026)**: the plum palette and Outfit font
   are now the `:root` defaults. The class `ucc-<section>` on the root sets
@@ -832,10 +833,10 @@ summary will do.
   add it to the relevant cascade list(s) here — a rename that silently
   misses one tracker is worse than no rename feature at all, since it
   looks correct everywhere you happened to check.
-- **Classes, Single Pager, Tamil Writing, GS Answer Writing, and Topper
-  Copies gate completion behind having a file uploaded, and lock the row
+- **Classes, Single Pager, Tamil Writing, GS Answer Writing, Topper
+  Copies, and Tech Learning gate completion behind having a file uploaded, and lock the row
   once Completed — `GenericTracker`'s `completionRequiresUpload` prop,
-  opted into only by those five (the trackers with both a Status column
+  opted into only by those six (the trackers with both a Status column
   and a `driveFile` column).** Trying to set Status to "Completed" without
   `rec.driveFile` set pops a `window.alert` naming the specific file
   column (looked up from `columns`, not hardcoded) and refuses the
@@ -860,7 +861,7 @@ summary will do.
   `completionRequiresUpload` is opt-in per tracker, not a global behavior
   of `GenericTracker`. **A column can also set
   `readableWhenLocked: true`** (currently only Topper Copies' Question and
-  Observations) to stay fully interactive (no `pointer-events: none`) on a
+  Observations, and Tech Learning's Notes) to stay fully interactive (no `pointer-events: none`) on a
   locked row so long text can still be scrolled — the cell stays
   effectively read-only because `updateField`'s Completed-row guard
   refuses the write regardless of what the UI allows clicking on. Use this
