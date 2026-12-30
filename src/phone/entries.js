@@ -1,6 +1,7 @@
 // Everything the phone app can save. Pure. Each entry is plain data, so it can
 // wait on the phone while there is no signal, and applying one twice changes
 // nothing the second time.
+import { changeTask } from "../plan.js";
 import { GS_PAPER_SHORT_TO_LONG } from "../options.js";
 
 export const PHONE_DEFAULTS = {
@@ -19,7 +20,7 @@ const KINDS = {
     const have = p.blocks || [], fresh = e.blocks.filter(b => !have.some(h => h.id === b.id));
     return !fresh.length || (e.onlyIfEmpty && have.length) ? p : { ...p, blocks: [...have, ...fresh] };
   }),
-  task: (v, e) => editPlan(v, e, p => ({ ...p, blocks: p.blocks.map(b => (b.id === e.id ? { ...b, ...e.patch } : b)) })),
+  task: (v, e) => editPlan(v, e, p => changeTask(p, e.id, e.patch)),
   removeTask: (v, e) => editPlan(v, e, p => ({ ...p, blocks: p.blocks.filter(b => b.id !== e.id) })),
   weekTask: (v, e) => (v[e.week] ? { ...v, [e.week]: { ...v[e.week], tasks: v[e.week].tasks.map(t => (t.id === e.id ? { ...t, status: e.status } : t)) } } : v),
   habit: (v, e) => v.map(h => {

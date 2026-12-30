@@ -78,3 +78,59 @@ export function nextTaskDefaultTime(p) {
   // would default to overlapping it.
   return minutesToTimeInput(last.start + Number(last.duration || 0) + Number(last.break || 0));
 }
+
+// Editing one task's time or duration used to leave every later task
+// sitting at its old (now overlapping or gapped) time, since each task
+// stores its own explicit `time` rather than being derived from a
+// cascade. Fixed Sep 17, 2026: a duration or time edit now shifts every
+// *later* task's stored time by the same delta, so the rest of the day
+// slides with it — exactly as if you'd stretched or moved one card on a
+// timeline. Any deliberate gap/overlap between later tasks is preserved
+// (the whole tail moves together, not each task recomputed from wake
+// time). Skipping a task does NOT trigger a shift — only a direct edit
+// to `time` or `duration` does; toggling skip doesn't reflow the day.
+export function changeTask(p, id, patch) {
+  const idx = p.blocks.findIndex(b => b.id === id);
+  if (idx === -1) return p;
+  const current = p.blocks[idx];
+  let delta = 0;
+  if (Object.prototype.hasOwnProperty.call(patch, "duration") && patch.duration !== "" && !Number.isNaN(Number(patch.duration))) {
+    delta = Number(patch.duration) - Number(current.duration || 0);
+  } else if (Object.prototype.hasOwnProperty.call(patch, "break") && patch.break !== "" && !Number.isNaN(Number(patch.break))) {
+    delta = Number(patch.break) - Number(current.break || 0);
+  } else if (Object.prototype.hasOwnProperty.call(patch, "time") && patch.time) {
+    const oldStart = current.time != null ? parseTimeToMinutes(current.time) : computePlanTimes(p).blocks[idx].start;
+    delta = parseTimeToMinutes(patch.time) - oldStart;
+  }
+  const blocks = p.blocks.map((b, i) => {
+    if (i === idx) return { ...b, ...patch };
+    if (delta !== 0 && i > idx && b.time != null) return { ...b, time: minutesToTimeInput(parseTimeToMinutes(b.time) + delta) };
+    return b;
+  });
+  return { ...p, blocks: delta !== 0 ? healBackwardTimes(p, blocks, idx + 1) : blocks };
+}
+
+// Heals a broken chain after a time-changing edit or reorder (fixed Sep
+// 28, 2026). The delta cascade (changeTask) and pairwise swap
+// (moveBlock) both preserve whatever relation the tail already had to
+// the task before it — including a *backwards* one, where a later task
+// in the list starts before the previous task (plus its break) has even
+// ended (e.g. SQL Practice 18:55–19:55 +10 break, followed by Office
+// work at 12:50). That state is never deliberate, but nothing ever
+// repaired it, so every later edit/reorder just carried it along (and a
+// swap of a pair that wasn't back-to-back could create it). Walking
+// forward from `fromIdx`, any task that starts before the previous
+// task's duration + break has elapsed is pushed to exactly that point;
+// a task that's already at or after it is left alone, so genuine
+// forward gaps from a manually-set time are still preserved. Uses
+// `duration` even for skipped tasks, matching moveBlock/changeTask
+// (skipping never reflows the day).
+export function healBackwardTimes(p, blocks, fromIdx) {
+  const out = [...blocks];
+  const startOf = i => out[i].time != null ? parseTimeToMinutes(out[i].time) : computePlanTimes({ ...p, blocks: out }).blocks[i].start;
+  for (let i = Math.max(1, fromIdx); i < out.length; i++) {
+    const prevEnd = startOf(i - 1) + Number(out[i - 1].duration || 0) + Number(out[i - 1].break || 0);
+    if (startOf(i) < prevEnd) out[i] = { ...out[i], time: minutesToTimeInput(prevEnd) };
+  }
+  return out;
+}

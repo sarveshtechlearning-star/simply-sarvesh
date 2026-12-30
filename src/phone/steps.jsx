@@ -1,9 +1,10 @@
-import React, { useState } from "react";
-import { Check, Minus, Plus, X } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { CalendarPlus, Check, Lock, Minus, Plus, X } from "lucide-react";
 import { AREAS, DIARY_FIELDS, fromTemplate, weekDates } from "../routine.js";
-import { DAY_TYPES, initDayPlan, nextTaskDefaultTime } from "../plan.js";
+import { computePlanTimes, DAY_TYPES, initDayPlan, minutesToTimeInput, nextTaskDefaultTime } from "../plan.js";
 import { ENERGY_LEVELS, GS_PAPER_SHORT_TO_LONG, MENTAL_ACTIVITIES, MOODS, SKIP_REASONS } from "../options.js";
 import { EXPENSE_CATEGORIES, num, rupees } from "../finance.js";
+import { addBlocksToGoogleCalendar, loadGoogleIdentityScript } from "../google.js";
 import { DiaryBox, DiaryGate } from "../personal.jsx";
 import { goalOf, streakOf } from "../habits.js";
 import { dayFor, nextClassNumber, STUDY, studyRow, subjectOptions } from "./entries.js";
@@ -61,9 +62,50 @@ export function WakeStep({ db, save, day }) {
   );
 }
 
+// Later tasks move along with a changed time or length, as in the web app.
+function PlanRow({ block, change, remove }) {
+  const [open, setOpen] = useState(false);
+  const minutes = Number(block.duration || 0);
+  return (
+    <li className="plan">
+      <div>
+        <input type="time" aria-label={`Start time: ${block.label}`} value={block.time ?? minutesToTimeInput(block.start)} onChange={e => e.target.value && change({ time: e.target.value })} />
+        <button className="name" aria-expanded={open} onClick={() => setOpen(o => !o)}>{block.label}<small>{minutes} min</small></button>
+        <button className="icon" aria-label={`Remove ${block.label}`} onClick={remove}><X size={18} /></button>
+      </div>
+      {open && <Stepper label="Length" unit="min" value={minutes} first={30} by={15} max={720} onChange={v => num(v) > 0 && change({ duration: num(v) })} />}
+    </li>
+  );
+}
+
+function CalendarButton({ day, blocks, save, init }) {
+  const [busy, setBusy] = useState(false), [said, setSaid] = useState(null);
+  // Loaded early, so Google's window opens straight from the tap and isn't blocked.
+  useEffect(() => { loadGoogleIdentityScript().catch(() => {}); }, []);
+  const synced = b => b.googleSync?.eventId || b.googleSync?.taskId;
+  const send = async () => {
+    setBusy(true); setSaid(null);
+    try {
+      const { succeeded, removed, failed } = await addBlocksToGoogleCalendar(day, blocks, r => save("dailyPlans", "task", { day, init, id: r.id, patch: { googleSync: r.googleSync } }));
+      const done = `${succeeded} ${succeeded === 1 ? "task is" : "tasks are"} in Google Calendar${removed ? `, ${removed} skipped removed` : ""}.`;
+      setSaid({ bad: failed.length > 0, text: failed.length ? `${done} Could not finish: ${failed.map(f => f.label).join(", ")}. Try again.` : done });
+    } catch (e) {
+      setSaid({ bad: true, text: e.message || "Could not connect to Google Calendar." });
+    }
+    setBusy(false);
+  };
+  return (
+    <>
+      <button className="btn wide" disabled={busy || !blocks.some(b => !b.skipped || synced(b))} onClick={send}><CalendarPlus size={18} /> {busy ? "Adding…" : blocks.some(synced) ? "Update Google Calendar" : "Add to Google Calendar"}</button>
+      {said && <p role={said.bad ? "alert" : "status"}>{said.text}</p>}
+    </>
+  );
+}
+
 export function PlanStep({ db, save, personal, day }) {
   const [text, setText] = useState(""), [area, setArea] = useState("personal");
   const plan = planOf(db, day), blocks = plan.blocks || [];
+  const tasks = computePlanTimes(plan).blocks.filter(b => b.type !== "break");
   const usual = fromTemplate(db.usualDays[plan.dayType], plan.wakeTime);
   const week = (db.weeklyPlanner[weekDates(day)[0]]?.tasks || []).filter(t => t.status === "pending" && !blocks.some(b => b.fromWeeklyTaskId === t.id));
   const hard = !!personal.days?.[day]?.hard;
@@ -87,11 +129,11 @@ export function PlanStep({ db, save, personal, day }) {
       {!blocks.length && usual.length > 0 && <button className="main wide" onClick={() => add(usual.map(b => newTask({ ...b })), true)}>Add my usual {plan.dayType} day ({usual.length} tasks)</button>}
       {!blocks.length && !usual.length && <p>No usual {plan.dayType} day saved yet. Save one from Today in the full app and it becomes one tap here.</p>}
       <ul className="list">
-        {blocks.filter(b => b.type !== "break").map(b => (
-          <li key={b.id}><time>{b.time}</time><span>{b.label}</span><button className="icon" aria-label={`Remove ${b.label}`} onClick={() => save("dailyPlans", "removeTask", { day, init: plan, id: b.id })}><X size={18} /></button></li>
+        {tasks.map(b => (
+          <PlanRow key={b.id} block={b} change={patch => save("dailyPlans", "task", { day, init: plan, id: b.id, patch })} remove={() => save("dailyPlans", "removeTask", { day, init: plan, id: b.id })} />
         ))}
       </ul>
-      {plan.finalized ? <p>Today's list is finalized, so nothing more can be added.</p> : (
+      {plan.finalized ? <p>Today's list is finalized, so nothing more can be added. Times can still be changed.</p> : (
         <>
           {week.length > 0 && (
             <>
@@ -105,6 +147,13 @@ export function PlanStep({ db, save, personal, day }) {
             <div className="addrow"><input aria-label="Task name" placeholder="Task" value={text} onChange={e => setText(e.target.value)} /><button className="btn" disabled={!text.trim()}>Add</button></div>
           </form>
         </>
+      )}
+      {tasks.length > 0 && (
+        <div className="after">
+          {!plan.finalized && <button className="btn ghost wide" onClick={() => save("dailyPlans", "plan", { day, init: plan, patch: { finalized: true, dayConfirmed: true } })}><Lock size={18} /> Finalize today</button>}
+          {!plan.finalized && <small>No more tasks can be added after this. Times can still be changed.</small>}
+          <CalendarButton day={day} blocks={tasks} save={save} init={plan} />
+        </div>
       )}
       {personal.days && <button className="quiet" onClick={() => personal.change(day, { hard: true })}>Make it a hard day</button>}
     </section>
