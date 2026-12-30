@@ -5,6 +5,8 @@ import { APP_NAME } from "../appName.js";
 import { BrandMark } from "../shell.jsx";
 import { usePersonalDays } from "../personal.jsx";
 import { dayFor, usualMode } from "./entries.js";
+import { turnOff } from "./reminders.js";
+import { Reminders } from "./Reminders.jsx";
 import { useEntries } from "./useEntries.js";
 import { BodyStep, DiaryStep, HabitsStep, MoneyStep, PlanStep, StudyStep, TasksStep, WakeStep } from "./steps.jsx";
 
@@ -73,6 +75,7 @@ function CheckIn({ session }) {
   async function signOut() {
     await personal.flush();
     if (!(await entries.sendAll()) || personal.isDirty()) return setNote("Some entries are not sent yet. Connect to the internet, then sign out.");
+    await turnOff().catch(() => {}); // a signed-out phone should not show tasks
     supabase.auth.signOut();
   }
 
@@ -100,10 +103,12 @@ function CheckIn({ session }) {
             <p className="lead">{saved === "Saved" ? "Everything is saved. You can close the app." : saved === "Saving…" ? "Saving the last bits…" : "Your entries are waiting for a connection. Check that this says Saved before you rely on them."}</p>
             <p>Topics, PDFs and your weekly review are in the full app.</p>
             <a className="btn" href="/">Open the full app</a>
+            <Reminders />
             <button className="quiet" onClick={signOut}><LogOut size={17} /> Sign out</button>
             {note && <p role="alert">{note}</p>}
           </section>
         ) : <Step key={`${mode}${day}`} db={db} save={entries.save} personal={personal} day={day} mode={mode} />}
+        {step === 0 && <Reminders compact />}
       </main>
       <footer>
         <button aria-label="Back" disabled={step === 0} onClick={() => go(step - 1)}><ArrowLeft size={20} /></button>

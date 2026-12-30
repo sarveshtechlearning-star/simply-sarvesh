@@ -58,6 +58,8 @@ input:not([type=checkbox]),select,textarea{display:block; width:100%; min-height
 .money span{display:flex; align-items:center; font-size:34px; font-weight:600; border-bottom:2px solid var(--ink);}
 .money input:not([type=checkbox]){border:0; margin:0; padding:4px 8px; font-size:34px; font-weight:600; border-radius:0;}
 
+.remind{margin-top:28px; padding:16px 18px; border-radius:18px; background:var(--soft);} .remind h2{display:flex; align-items:center; gap:8px;} .remind > :last-child{margin-bottom:0;}
+
 .list{list-style:none; margin:0; padding:0;}
 .list > li{display:flex; align-items:center; gap:12px; min-height:56px; border-bottom:1px solid var(--line);}
 .list > li > span{flex:1; min-width:0; overflow-wrap:anywhere;} time{color:var(--muted); font-variant-numeric:tabular-nums;}
